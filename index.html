@@ -1213,7 +1213,7 @@ html[data-mode="view"] .view-welcome{
        hydropower-to-industry chain the programme works on:
        snow peaks, reservoir and dam, transmission line, and the
        Birgunj-Simara industrial corridor. Decorative only.   -->
-  <div class="hero" id="hero" aria-hidden="true">
+  <div data-pg="overview" class="hero" id="hero" aria-hidden="true">
     <div class="hero-sky">
       <span class="sky s-dawn"></span>
       <span class="sky s-day"></span>
@@ -1353,15 +1353,27 @@ html[data-mode="view"] .view-welcome{
     </div>
   </div>
 
+
+  <!-- ── SECTION NAV ── -->
+  <nav class="snav" id="snav" aria-label="Dashboard sections">
+    <a class="snav-a" href="#/overview"   data-r="overview">Overview</a>
+    <a class="snav-a" href="#/kpis"       data-r="kpis">Performance</a>
+    <a class="snav-a" href="#/outcomes"   data-r="outcomes">Outcomes</a>
+    <a class="snav-a" href="#/activities" data-r="activities">Activities</a>
+    <a class="snav-a" href="#/risks"      data-r="risks">Risks</a>
+    <a class="snav-a" href="#/learning"   data-r="learning">Learning</a>
+    <a class="snav-a" href="#/brochure"   data-r="brochure">Brochure</a>
+  </nav>
+  <div class="pg-title" id="pg-title"></div>
   <div id="data-diag"></div>
 
   <!-- ── VIEWER WELCOME (view mode only) ── -->
-  <div class="view-welcome">
+  <div data-pg="overview" class="view-welcome">
     <div class="vw-title">Welcome to the <span class="nb">Power-GIF</span> <span class="nb">MEAL Dashboard</span></div>
     <div class="vw-body">
       This dashboard reports current progress for <strong>Powering Nepal&rsquo;s Green Industrial
       Future</strong>, the CRT/N-led consortium programme in the <span class="nb">Birgunj&ndash;Simara</span> Industrial Corridor. It brings together key performance indicators, outcome-level tracking, activity
-      progress, and the risk register for the reporting period shown above.
+      progress, and the risk register for the reporting period shown above. Use the tabs above to open each part.
     </div>
     <div class="vw-meta">
       <span><i class="ti ti-eye"></i> Read-only view</span>
@@ -1371,20 +1383,20 @@ html[data-mode="view"] .view-welcome{
   </div>
 
   <!-- ── QUARTER SELECTOR ── -->
-  <div class="qbar" id="qbar"></div>
+  <div data-pg="overview kpis outcomes activities risks" class="qbar" id="qbar"></div>
 
   <!-- ── QUARTER SUMMARY TILES ── -->
-  <div class="tiles" id="tiles"></div>
-  <div class="pace-note" id="pace-note"></div>
+  <div data-pg="overview" class="tiles" id="tiles"></div>
+  <div data-pg="overview kpis outcomes activities" class="pace-note" id="pace-note"></div>
 
   <!-- ── SINGLE-QUARTER CHARTS ── -->
-  <div class="chart-grid">
-    <div class="chart-card" id="kpichart-card" style="display:none">
+  <div data-pg="kpis activities" class="chart-grid">
+    <div data-pg="kpis" class="chart-card" id="kpichart-card" style="display:none">
       <div class="chart-h">KPI achievement against target</div>
       <div class="chart-sub">Share of each target reached, highest first</div>
       <div class="mlist" id="kpichart"></div>
     </div>
-    <div class="chart-card" id="compchart-card" style="display:none">
+    <div data-pg="activities" class="chart-card" id="compchart-card" style="display:none">
       <div class="chart-h">Activity progress by component</div>
       <div class="chart-sub" id="compchart-sub">Mean completion of the activities in each component</div>
       <div class="mlist" id="compchart"></div>
@@ -1392,14 +1404,14 @@ html[data-mode="view"] .view-welcome{
   </div>
 
   <!-- ── COMPONENT PROGRESS, EVERY QUARTER ── -->
-  <div class="chart-card" id="compstrip-card" style="display:none">
+  <div data-pg="activities" class="chart-card" id="compstrip-card" style="display:none">
     <div class="chart-h">Component progress, quarter by quarter</div>
     <div class="chart-sub">Each component on the same 0–100% scale · the selected quarter is highlighted</div>
     <div class="cstrip-grid" id="compstrip"></div>
   </div>
 
   <!-- ── PORTFOLIO TREND ── -->
-  <div class="chart-card" id="trend-card" style="display:none">
+  <div data-pg="overview" class="chart-card" id="trend-card" style="display:none">
     <div class="chart-h">Delivery progress by quarter</div>
     <div class="chart-sub" id="trend-sub">Mean activity completion across the portfolio</div>
     <svg class="chart-svg" id="trend-svg" viewBox="0 0 720 210" preserveAspectRatio="xMidYMid meet" role="img"></svg>
@@ -1407,7 +1419,9 @@ html[data-mode="view"] .view-welcome{
   </div>
 
   <!-- ── KPI SECTION ── -->
-  <div class="sec-label-row">
+
+  <div class="nav-cards" id="nav-cards" data-pg="overview"></div>
+  <div data-pg="kpis" class="sec-label-row">
     <div>
       <div class="sec-label">Key Performance Indicators</div>
       <div class="sec-hint">Click a card to edit · Hover for controls · All data entered by you</div>
@@ -1416,7 +1430,7 @@ html[data-mode="view"] .view-welcome{
       <i class="ti ti-plus"></i> Add KPI
     </button>
   </div>
-  <div class="kpi-grid" id="kpi-grid">
+  <div data-pg="kpis" class="kpi-grid" id="kpi-grid">
     <!-- KPI cards rendered here -->
     <div class="kpi-add-card" onclick="openKpi()">
       <i class="ti ti-plus"></i>
@@ -1425,7 +1439,7 @@ html[data-mode="view"] .view-welcome{
   </div>
 
   <!-- ── OUTCOMES ── -->
-  <div class="sec">
+  <div class="sec" data-pg="outcomes">
     <div class="sec-head">
       <div class="sec-head-left">
         <div class="sec-htitle">Outcome Indicator Tracking</div>
@@ -1465,7 +1479,7 @@ html[data-mode="view"] .view-welcome{
 
   <!-- ── ACTIVITIES ── -->
 
-  <div class="sec">
+  <div class="sec" data-pg="activities">
       <div class="sec-head">
         <div class="sec-head-left">
           <div class="sec-htitle">Activity Progress</div>
@@ -1490,7 +1504,7 @@ html[data-mode="view"] .view-welcome{
   </div>
 
   <!-- ── RISK TRACKER ── -->
-  <div class="sec">
+  <div class="sec" data-pg="risks">
       <div class="sec-head">
         <div class="sec-head-left">
           <div class="sec-htitle">Risk Tracker</div>
@@ -1532,7 +1546,7 @@ html[data-mode="view"] .view-welcome{
 
 
   <!-- ── LEARNING ── -->
-  <div class="sec">
+  <div class="sec" data-pg="learning">
     <div class="sec-head">
       <div class="sec-head-left">
         <div class="sec-htitle">Learning &amp; Insights</div>
@@ -1552,7 +1566,7 @@ html[data-mode="view"] .view-welcome{
   </div>
 
   <!-- ── PROJECT BROCHURE ── -->
-  <div class="sec" id="broch-sec" style="display:none">
+  <div data-pg="brochure" class="sec" id="broch-sec" style="display:none">
     <div class="sec-head">
       <div class="sec-head-left">
         <div class="sec-htitle">Project Brochure</div>
@@ -2012,6 +2026,110 @@ function staggerFlow(){
     e.style.setProperty('--cs', (1.72 + (i % 7) * 0.115).toFixed(2) + 's');
   }
 }
+
+
+/* ═══ ROUTER ══════════════════════════════════
+   Everything is rendered once; the route decides what is on
+   screen. Real links and real history, so a page can be sent
+   to someone and opens where it should.                     */
+var ROUTES = {
+  overview:   {t:'Overview',    h:'Overview',
+               d:'The headline position this quarter. Each card below opens the detail.'},
+  kpis:       {t:'Performance', h:'Key Performance Indicators',
+               d:'Output-level delivery against the targets set for the programme.'},
+  outcomes:   {t:'Outcomes',    h:'Outcome Indicator Tracking',
+               d:'Outcome-level change against baseline and target.'},
+  activities: {t:'Activities',  h:'Activity Progress',
+               d:'Completion of every activity, by component and by quarter.'},
+  risks:      {t:'Risks',       h:'Risk Tracker',
+               d:'Implementation risks, what is being done about them, and who holds each one.'},
+  learning:   {t:'Learning',    h:'Learning & Insights',
+               d:'What the programme has learned so far.'},
+  brochure:   {t:'Brochure',    h:'Project Brochure',
+               d:'The programme brochure, as a booklet.'}
+};
+
+function curRoute(){
+  var h = (location.hash || '').replace(/^#\/?/, '').toLowerCase().split('?')[0];
+  return ROUTES[h] ? h : 'overview';
+}
+
+function applyRoute(push){
+  var r = curRoute(), m = document.querySelector('main.page');
+  if(!m) return;
+  var prev = m.getAttribute('data-route');
+  m.setAttribute('data-route', r);
+  var links = document.querySelectorAll('.snav-a');
+  for(var i = 0; i < links.length; i++){
+    links[i].classList.toggle('on', links[i].dataset.r === r);
+    if(links[i].dataset.r === r) links[i].setAttribute('aria-current', 'page');
+    else links[i].removeAttribute('aria-current');
+  }
+  var t = document.getElementById('pg-title');
+  if(t) t.innerHTML = '<h1>' + esc(ROUTES[r].h) + '</h1><p>' + esc(ROUTES[r].d) + '</p>';
+  document.title = ROUTES[r].t + ' \u00b7 POWER-GIF MEAL Dashboard';
+  if(prev && prev !== r) window.scrollTo(0, 0);
+  /* the flipbook has to re-measure once its panel is actually on screen */
+  if(r === 'brochure' && typeof fbFit === 'function' && document.getElementById('fb-book')){
+    setTimeout(function(){ fbFit(); fbPaint(); }, 30);
+  }
+}
+
+/* counts beside the tabs, so the nav itself reports something */
+function navCounts(){
+  var c = {kpis: inQ(S.kpis).length, outcomes: inQ(S.outcomes).length,
+           activities: inQ(S.activities).length,
+           risks: inQ(S.risks).filter(function(r){ return r.status !== 'Resolved'; }).length};
+  var links = document.querySelectorAll('.snav-a');
+  for(var i = 0; i < links.length; i++){
+    var r = links[i].dataset.r, n = c[r];
+    var b = links[i].querySelector('.nb-count');
+    if(n === undefined || !n){ if(b) b.remove(); continue; }
+    if(!b){ b = document.createElement('span'); b.className = 'nb-count'; links[i].appendChild(b); }
+    b.textContent = n;
+  }
+}
+
+/* the front page's cards: one number each, and the way in */
+function renderNavCards(){
+  var el = document.getElementById('nav-cards');
+  if(!el) return;
+  var acts = inQ(S.activities), outs = inQ(S.outcomes), risks = inQ(S.risks),
+      kpis = inQ(S.kpis);
+  var mean = acts.length
+    ? Math.round(acts.reduce(function(a,x){ return a + (x.pct||0); },0) / acts.length) : 0;
+  var onTrack = outs.filter(function(o){ return o.status === 'On Track'; }).length;
+  var kpiMean = kpis.length
+    ? Math.round(kpis.reduce(function(a,k){ return a + pct(k.value,k.target); },0) / kpis.length) : 0;
+  var open = risks.filter(function(r){ return r.status !== 'Resolved'; });
+  var high = open.filter(function(r){ return r.level === 'High'; }).length;
+  /* learning is a list of per-quarter entries, not a blob of text */
+  var learned = inQ(S.learning).some(function(r){ return r.text && String(r.text).trim(); });
+  var cards = [
+    ['kpis','Performance', kpiMean + '<small>% mean</small>',
+     kpis.length + ' indicator' + (kpis.length === 1 ? '' : 's') + ' against target'],
+    ['outcomes','Outcomes', onTrack + '<small> of ' + outs.length + '</small>',
+     'outcome indicators on track'],
+    ['activities','Activities', mean + '<small>% mean</small>',
+     acts.length + ' activit' + (acts.length === 1 ? 'y' : 'ies') + ' this quarter'],
+    ['risks','Risks', open.length + (high ? '<small> \u00b7 ' + high + ' high</small>' : ''),
+     open.length ? 'open and needing action' : 'nothing open'],
+    ['learning','Learning', '<small>' + (learned ? 'Recorded' : 'Not yet') + '</small>',
+     'what the programme has learned'],
+    ['brochure','Brochure', '<small>Booklet</small>', 'the programme brochure']
+  ];
+  el.innerHTML = cards.map(function(c){
+    return '<a class="nc" href="#/' + c[0] + '">' +
+             '<div class="nc-k">' + esc(c[1]) + '</div>' +
+             '<div class="nc-v">' + c[2] + '</div>' +
+             '<div class="nc-s">' + esc(c[3]) + '</div>' +
+             '<svg class="nc-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+             'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+             '<path d="M5 12h13M13 6l6 6-6 6"/></svg></a>';
+  }).join('');
+}
+
+window.addEventListener('hashchange', function(){ applyRoute(); });
 
 function renderTiles(){
   var el = document.getElementById('tiles');
@@ -3204,6 +3322,9 @@ function renderAll(){
   renderLearning();
   if(typeof tagMotifs === 'function'){ tagMotifs(); heroPower(); }
   staggerFlow();
+  renderNavCards();
+  navCounts();
+  applyRoute();
   var chip = document.getElementById('period-chip');
   if(chip){
     if(isAll()){
@@ -4155,6 +4276,83 @@ html[data-mode] .view-welcome{background-size:100% 100%,auto 164px}
   .cstrip{grid-template-columns:1fr auto;gap:5px 12px}
   .cstrip-n{grid-column:1 / -1}
   .keys-grid{grid-template-columns:1fr !important}
+}
+
+/* ══ THE DASHBOARD AS A SITE ════════════════════════
+   One document, one page shown at a time, each behind its own
+   URL so a link opens where it should and the back button works.
+   Print is exempt: a printed copy is the whole thing.       */
+@media screen{
+main[data-route="overview"] [data-pg]:not([data-pg~="overview"]){display:none !important}
+main[data-route="kpis"] [data-pg]:not([data-pg~="kpis"]){display:none !important}
+main[data-route="outcomes"] [data-pg]:not([data-pg~="outcomes"]){display:none !important}
+main[data-route="activities"] [data-pg]:not([data-pg~="activities"]){display:none !important}
+main[data-route="risks"] [data-pg]:not([data-pg~="risks"]){display:none !important}
+main[data-route="learning"] [data-pg]:not([data-pg~="learning"]){display:none !important}
+main[data-route="brochure"] [data-pg]:not([data-pg~="brochure"]){display:none !important}
+}
+.snav{display:flex;gap:2px;align-items:stretch;margin:0 0 4px;
+  border-bottom:1px solid var(--border);overflow-x:auto;
+  scrollbar-width:none;-ms-overflow-style:none}
+.snav::-webkit-scrollbar{display:none}
+@media(max-width:760px){
+  .snav{-webkit-mask-image:linear-gradient(to right,#000 86%,transparent);
+    mask-image:linear-gradient(to right,#000 86%,transparent)}
+}
+.snav-a{position:relative;flex:none;padding:11px 16px 12px;
+  font-family:var(--body);font-size:15px;font-weight:500;
+  color:var(--ink3);text-decoration:none;white-space:nowrap;
+  border-bottom:2.5px solid transparent;margin-bottom:-1px;
+  transition:color .15s ease,border-color .15s ease}
+.snav-a:hover{color:var(--ink)}
+.snav-a.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.snav-a .nb-count{display:inline-block;margin-left:7px;padding:1px 7px;
+  border-radius:9px;background:var(--border2);color:var(--ink3);
+  font-size:12px;font-weight:600;vertical-align:1px}
+.snav-a.on .nb-count{background:var(--accent-lt);color:var(--accent)}
+
+.pg-title{margin:18px 0 20px}
+.pg-title h1{font-family:var(--head);font-size:29.5px;font-weight:700;
+  color:var(--ink);margin:0 0 5px;line-height:1.2}
+.pg-title p{font-family:var(--body);font-size:15.5px;color:var(--ink3);
+  margin:0;line-height:1.6}
+main[data-route="overview"] .pg-title{display:none}
+
+/* the front page's way into everything else */
+.nav-cards{display:grid;gap:14px;margin:1.5rem 0 0;
+  grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.nc{display:block;text-decoration:none;position:relative;
+  background:var(--card);border:1px solid var(--border);
+  border-radius:var(--rl);padding:17px 18px 16px;box-shadow:var(--sh);
+  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+.nc:hover{transform:translateY(-2px);border-color:var(--accent);
+  box-shadow:0 8px 22px rgba(0,0,0,.09)}
+.nc-k{font-family:var(--body);font-size:13px;font-weight:600;
+  letter-spacing:.06em;text-transform:uppercase;color:var(--ink4);
+  margin-bottom:9px}
+.nc-v{font-family:var(--head);font-size:28.5px;font-weight:700;
+  color:var(--ink);line-height:1;margin-bottom:6px}
+.nc-v small{font-family:var(--body);font-size:15px;font-weight:500;color:var(--ink3)}
+.nc-s{font-family:var(--body);font-size:14px;color:var(--ink3);line-height:1.5}
+.nc-go{position:absolute;right:15px;bottom:15px;width:19px;height:19px;
+  color:var(--ink4);transition:color .18s ease,transform .18s ease}
+.nc:hover .nc-go{color:var(--accent);transform:translateX(3px)}
+@media(max-width:640px){
+  .snav-a{padding:10px 13px 11px;font-size:14px}
+  .pg-title h1{font-size:25px}
+}
+/* the page title says what the page is; the section header beneath it
+   would only repeat that, so inside a page it keeps just its controls */
+@media screen{
+  main[data-route]:not([data-route="overview"]) .sec-head-left,
+  main[data-route]:not([data-route="overview"]) .sec-label-row > div:first-child{display:none}
+  main[data-route]:not([data-route="overview"]) .sec-head{padding-top:9px;padding-bottom:9px}
+  main[data-route]:not([data-route="overview"]) .sec-head-acts,
+  main[data-route]:not([data-route="overview"]) .sec-label-row > .btn-add{margin-left:auto}
+  main[data-route]:not([data-route="overview"]) .sec-label-row{margin-bottom:10px}
+}
+@media print{
+  .snav,.pg-title,.nav-cards{display:none !important}
 }
 </style>
 <script>
