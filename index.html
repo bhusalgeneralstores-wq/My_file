@@ -2169,7 +2169,8 @@ function meterRows(rows){
       '<div><div class="mname">'+esc(r.name)+
         (r.sub ? '<small>'+esc(r.sub)+'</small>' : '')+'</div>' +
         '<div class="mtrack"><div class="mfill'+(w<=0?' zero':'')+
-          '" style="width:'+w.toFixed(1)+'%"></div>'+paceMark()+'</div></div>' +
+          '" style="width:'+w.toFixed(1)+'%' +
+          (r.color ? ';background:'+r.color : '')+'"></div>'+paceMark()+'</div></div>' +
       '<div class="mfig">'+r.fig+(r.figsub?'<small>'+esc(r.figsub)+'</small>':'')+'</div>' +
     '</div>';
   }).join('');
@@ -2193,6 +2194,7 @@ function renderKpiChart(){
 
   el.innerHTML = meterRows(data.map(function(d){
     return {name:d.name, sub:d.sub, pct:d.pct,
+            color: progColor(d.pct),
             fig: Math.round(d.raw) + '%',
             figsub: d.raw > 100 ? 'over target' : ''};
   }));
