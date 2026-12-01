@@ -2915,8 +2915,11 @@ function fbPaint(){
   /* centre the book when only one page is facing the reader */
   var off = 0;
   if(!FB.single){
-    if(FB.leaf === 0) off = FB.w / 4;
-    else if(FB.leaf === fbMaxLeaf() && FB.n % 2 === 0) off = -FB.w / 4;
+    /* an unflipped leaf sits in the right half, a flipped one in the
+       left, so a lone page is centred by shifting half a page the
+       other way */
+    if(FB.leaf === 0) off = -FB.w / 4;
+    else if(FB.leaf === fbMaxLeaf() && FB.n % 2 === 0) off = FB.w / 4;
   }
   book.style.transform = 'translateX(' + Math.round(off) + 'px)';
 }
