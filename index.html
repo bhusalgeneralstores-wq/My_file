@@ -1396,7 +1396,6 @@ html[data-mode="view"] .view-welcome{
 
   <!-- ── QUARTER SUMMARY TILES ── -->
   <div data-pg="overview" class="tiles" id="tiles"></div>
-  <div data-pg="overview kpis outcomes activities" class="pace-note" id="pace-note"></div>
 
   <!-- ── SINGLE-QUARTER CHARTS ── -->
   <div data-pg="kpis activities" class="chart-grid">
@@ -2018,21 +2017,6 @@ function renderQuarterBar(){
 }
 
 /* ─── SUMMARY TILES ──────────────────────────────────────── */
-/* One line, once, explaining the tick that appears on every bar. */
-function renderPaceNote(){
-  var el = document.getElementById('pace-note');
-  if(!el) return;
-  var pc = pace();
-  if(!pc){ el.innerHTML = ''; el.style.display = 'none'; return; }
-  el.style.display = '';
-  el.innerHTML = '<span><i class="pk"></i> <b>Expected by the end of ' +
-    esc(pc.q) + ': ' + pc.pct + '%</b> </span>' +
-    '<em>' + (pc.src === 'planned'
-      ? '\u00b7 your planned figure for this quarter'
-      : '\u00b7 ' + pc.pct + '% of the programme calendar has run by then. ' +
-        'Set a "Planned %" in column F of the Periods sheet to use your own curve instead.') +
-    '</em>';
-}
 
 
 /* Bars all starting together reads as one mechanism ticking; a spread
@@ -3484,7 +3468,6 @@ function initVisuals(){
 function renderAll(){
   renderQuarterBar();
   renderTiles();
-  renderPaceNote();
   renderKpiChart();
   renderComponentChart();
   renderTrend();
@@ -4474,19 +4457,12 @@ html[data-mode] .view-welcome{background-size:100% 100%,auto 164px}
   box-shadow:0 0 0 1px var(--card)}
 .mtrack .pace{top:-1px;bottom:-1px}
 [data-theme="dark"] .pace{background:var(--ink2)}
-.pace-note{display:flex;align-items:center;gap:7px;flex-wrap:wrap;
-  font-family:var(--body);font-size:13px;color:var(--ink3);
-  margin:-0.6rem 0 1.5rem;padding:0 2px}
-.pace-note .pk{display:inline-block;width:2px;height:13px;border-radius:1px;
-  background:var(--ink3);opacity:.6;margin-right:3px;vertical-align:-2px}
-.pace-note b{font-weight:600;color:var(--ink2)}
 .pace-gap{cursor:help}
 .pace-gap .pk{display:inline-block;width:2px;height:12px;border-radius:1px;
   background:currentColor;opacity:.8;flex:none}
 .p-behind{color:var(--amber2)} .p-ahead{color:var(--accent2)} .p-on{color:var(--ink3)}
 .sw-dash{display:inline-block;width:16px;height:0;border-top:1.6px dashed var(--ink3);
   opacity:.75;vertical-align:4px}
-.pace-note em{font-style:normal;color:var(--ink4)}
 /* ══ PHONE WIDTHS — keep the topbar inside the screen ══════ */
 @media(max-width:640px){
   .topbar{height:auto;min-height:60px;flex-wrap:wrap;row-gap:8px;
