@@ -352,6 +352,80 @@
   .hero-sky .s-day{opacity:1}
   .sec::after,.sec-label-row::after,.chart-card::after{display:none!important}
 }
+
+/* ══ EXPAND A CARD OVER THE WHOLE WINDOW ══════════════════
+   Click a chart — or the expand button on a section — and it
+   opens over the whole window with the page blurred away.  */
+.zoom-btn{
+  position:absolute;top:11px;right:13px;z-index:4;
+  display:inline-flex;align-items:center;justify-content:center;
+  width:32px;height:32px;padding:0;border-radius:9px;cursor:pointer;
+  background:var(--card);border:1px solid var(--border2);color:var(--ink3);
+  opacity:0;transform:scale(.9);
+  transition:opacity .18s ease,transform .18s ease,color .15s ease,border-color .15s ease}
+.zoom-btn svg{width:17px;height:17px;display:block}
+.zoom-btn:hover{color:var(--accent);border-color:var(--accent)}
+.chart-card:hover > .zoom-btn,.sec:hover > .zoom-btn,.zoom-btn:focus-visible{
+  opacity:1;transform:none}
+.zoom-btn-inline{position:static;opacity:.6;transform:none}
+.sec:hover .zoom-btn-inline,.zoom-btn-inline:focus-visible{opacity:1}
+.sec-head-acts{display:flex;align-items:center;gap:10px;flex-shrink:0}
+@media(hover:none){.zoom-btn{opacity:.8;transform:none}}
+.chart-card{cursor:zoom-in}
+
+.zoom-ov{
+  position:fixed;inset:0;z-index:420;display:none;
+  align-items:center;justify-content:center;
+  padding:clamp(12px,2.6vw,30px);
+  background:color-mix(in srgb,var(--surface) 58%,transparent);
+  -webkit-backdrop-filter:blur(18px) saturate(1.08);
+  backdrop-filter:blur(18px) saturate(1.08);
+  opacity:0;transition:opacity .24s ease}
+.zoom-ov.on{display:flex}
+.zoom-ov.in{opacity:1}
+.zoom-wrap{
+  display:flex;flex-direction:column;align-items:stretch;gap:9px;
+  width:100%;max-width:1280px;max-height:100%;
+  transform:scale(.96) translateY(10px);
+  transition:transform .28s cubic-bezier(.2,.7,.3,1)}
+.zoom-ov.in .zoom-wrap{transform:none}
+.zoom-stage{width:100%;overflow:auto;min-height:0;
+  -webkit-overflow-scrolling:touch}
+.zoom-x{
+  align-self:flex-end;flex-shrink:0;
+  width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;
+  border-radius:50%;cursor:pointer;color:var(--ink2);
+  background:var(--card);border:1px solid var(--border2);box-shadow:var(--sh);
+  transition:color .15s ease,border-color .15s ease}
+.zoom-x:hover{color:var(--accent);border-color:var(--accent)}
+.zoom-x svg{width:20px;height:20px;display:block}
+
+/* the card once it is standing on the stage */
+.zoom-stage > *{margin:0 !important;cursor:default}
+.zoom-stage > .chart-card{padding:clamp(18px,2.2vw,30px)}
+.zoom-stage > .chart-card,.zoom-stage > .sec{box-shadow:0 26px 80px rgba(0,0,0,.30)}
+[data-theme="dark"] .zoom-stage > .chart-card,
+[data-theme="dark"] .zoom-stage > .sec{box-shadow:0 26px 80px rgba(0,0,0,.6)}
+.zoom-stage > .chart-card:hover,.zoom-stage > .sec:hover{transform:none}
+.zoom-stage .chart-svg{max-width:1100px}
+.zoom-stage .chart-h{font-size:22.5px}
+.zoom-stage .chart-sub{font-size:15px;margin-bottom:18px}
+.zoom-stage .sec-htitle{font-size:21.5px}
+.zoom-stage .sec-hsub{font-size:14px}
+.zoom-stage .zoom-btn{display:none}
+.zoom-stage::after{content:"";display:block;height:1px}
+
+/* hold the page still, and stop the hero animating behind the blur */
+html.zoomed,html.zoomed body{overflow:hidden}
+html.zoomed .hero-sky .sky,html.zoomed .lyr,html.zoomed .ripple,html.zoomed .spill,
+html.zoomed .turbine,html.zoomed .pulse-core,html.zoomed .cable.flow,
+html.zoomed .windows rect,html.zoomed .steam circle,html.zoomed .cap-dot{
+  animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){
+  .zoom-ov,.zoom-wrap,.zoom-btn{transition:none}
+  .zoom-wrap{transform:none}
+}
+@media print{.zoom-btn,.zoom-ov{display:none !important}}
 </style>
 <style>
 /* ══ TABLER ICONS — subset (28 glyphs) embedded, no CDN needed ══
@@ -3460,6 +3534,146 @@ function applyWorkbook(buffer, isAuto){
 }
 .clear-link:hover{color:var(--red2)}
 </style>
+<script>
+/* ═══ EXPAND A CARD OVER THE WHOLE WINDOW ═══════════════════
+   The card is MOVED onto the stage, never copied, so it stays
+   live: a quarter change or a data reload keeps redrawing it
+   while it is open. A placeholder of the same height holds its
+   spot in the page, so nothing shifts when it closes.        */
+(function(){
+  var I_EXP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+    + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
+  var I_X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+    + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+  var ov = null, stage = null, host = null, ph = null, src = null, tok = 0;
+
+  function build(){
+    ov = document.createElement('div');
+    ov.className = 'zoom-ov';
+    ov.setAttribute('role','dialog');
+    ov.setAttribute('aria-modal','true');
+    ov.innerHTML = '<div class="zoom-wrap">'
+                 + '<button class="zoom-x" type="button" title="Close (Esc)" '
+                 + 'aria-label="Close full screen">' + I_X + '</button>'
+                 + '<div class="zoom-stage"></div></div>';
+    document.body.appendChild(ov);
+    stage = ov.querySelector('.zoom-stage');
+    ov.querySelector('.zoom-x').addEventListener('click', close);
+    ov.addEventListener('mousedown', function(e){
+      if(e.target === ov || e.target === stage ||
+         (e.target.classList && e.target.classList.contains('zoom-wrap'))) close();
+    });
+  }
+
+  /* put a zoomed card back where it came from — at once, no fade */
+  function restore(){
+    if(!host) return;
+    if(ph && ph.parentNode){
+      ph.parentNode.insertBefore(host, ph);
+      ph.parentNode.removeChild(ph);
+    }
+    host = null; ph = null;
+  }
+
+  function open(el, trigger){
+    if(!el) return;
+    if(!ov) build();
+    tok++;              /* cancels a close still fading out */
+    restore();
+    src = trigger || null;
+    host = el;
+    ph = document.createElement('div');
+    ph.className = 'zoom-ph';
+    ph.style.height = el.offsetHeight + 'px';
+    try{ ph.style.marginBottom = getComputedStyle(el).marginBottom; }catch(e){}
+    el.parentNode.insertBefore(ph, el);
+    stage.scrollTop = 0;
+    stage.appendChild(el);
+    ov.classList.add('on');
+    document.documentElement.classList.add('zoomed');
+    requestAnimationFrame(function(){ ov.classList.add('in'); });
+    var x = ov.querySelector('.zoom-x');
+    if(x) try{ x.focus(); }catch(e){}
+  }
+
+  function close(){
+    if(!host) return;
+    var t = ++tok;
+    ov.classList.remove('in');
+    setTimeout(function(){
+      if(t !== tok) return;        /* something else took over */
+      restore();
+      ov.classList.remove('on');
+      document.documentElement.classList.remove('zoomed');
+      if(src && src.focus) try{ src.focus(); }catch(e){}
+      src = null;
+    }, 230);
+  }
+
+  function btn(){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'zoom-btn';
+    b.title = 'Open full screen';
+    b.setAttribute('aria-label','Open full screen');
+    b.innerHTML = I_EXP;
+    return b;
+  }
+
+  /* chart cards open on a click anywhere; sections only from the
+     button, so clicking a row still edits it in edit mode */
+  function wire(){
+    document.querySelectorAll('.chart-card, .sec').forEach(function(el){
+      if(el.dataset.zoomWired) return;
+      el.dataset.zoomWired = '1';
+      var b = btn();
+      b.addEventListener('click', function(e){
+        e.preventDefault(); e.stopPropagation();
+        if(host === el) close(); else open(el, b);
+      });
+      if(el.classList.contains('sec')){
+        var head = el.querySelector('.sec-head');
+        if(head){
+          var acts = head.querySelector('.sec-head-acts');
+          if(!acts){
+            acts = document.createElement('div');
+            acts.className = 'sec-head-acts';
+            var add = head.querySelector('.btn-add');
+            if(add) acts.appendChild(add);
+            head.appendChild(acts);
+          }
+          acts.appendChild(b);
+          b.classList.add('zoom-btn-inline');
+        } else {
+          el.appendChild(b);
+        }
+      } else {
+        el.appendChild(b);
+        el.addEventListener('click', function(e){
+          if(host) return;
+          if(e.target.closest('button,a,input,select,textarea,[contenteditable="true"]')) return;
+          if(window.getSelection && String(window.getSelection())) return;
+          open(el, el);
+        });
+      }
+    });
+  }
+
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && host) close();
+  });
+
+  if(document.readyState === 'loading'){
+    document.addEventListener('DOMContentLoaded', wire);
+  } else { wire(); }
+  setTimeout(wire, 400);
+  window.zoomCard = open;
+  window.zoomClose = close;
+})();
+</script>
 <div id="data-toast"></div>
 <div id="save-toast">✓ Saved</div>
 </body>
