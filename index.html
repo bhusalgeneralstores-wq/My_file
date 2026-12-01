@@ -652,7 +652,7 @@ body{
 }
 .pg-brand{display:flex;align-items:center;gap:18px}
 .pg-logo{height:76px;width:auto;flex-shrink:0}
-.pg-title{font-family:var(--display);font-size:29.5px;font-weight:700;color:var(--ink);line-height:1.15}
+.pg-title{font-family:var(--display);font-size:29.5px;font-weight:700;color:var(--accent);line-height:1.15}
 /* one line wherever it fits; stepped down rather than wrapped four ways */
 @media(max-width:900px){.pg-head .pg-title{font-size:25px}}
 @media(max-width:620px){.pg-head .pg-title{font-size:21px}}
@@ -4598,6 +4598,29 @@ main[data-route="overview"] .route-head{display:none}
 .ins-r.wait span:last-child{color:var(--ink4)}
 .ins-note{font-family:var(--body);font-size:13.5px;color:var(--ink3);
   line-height:1.6;margin-top:11px;padding-top:11px;border-top:1px solid var(--border)}
+
+/* ══ INSTALLED APP: THE TITLE BAR IS OURS ══════════════
+   With window-controls-overlay the window has no title bar of
+   its own — the page runs to the top edge and the minimise /
+   maximise / close buttons float over it. Two things follow:
+   the bar has to keep clear of wherever those buttons sit, and
+   it has to be draggable, or the window cannot be moved.    */
+@media all and (display-mode: window-controls-overlay){
+  .topbar{
+    -webkit-app-region:drag; app-region:drag;
+    padding-left:calc(env(titlebar-area-x, 0px) + 1.75rem);
+    /* whatever the window controls occupy on the right */
+    padding-right:calc(100% - env(titlebar-area-width, 100%)
+                     - env(titlebar-area-x, 0px) + 0.9rem);
+    min-height:env(titlebar-area-height, 66px);
+  }
+  /* anything clickable has to opt out of dragging */
+  .topbar button,.topbar a,.topbar input,.topbar label,
+  .topbar .period-chip,.topbar .theme-bar,.topbar .view-badge,
+  .topbar .tb-brand{
+    -webkit-app-region:no-drag; app-region:no-drag;
+  }
+}
 </style>
 <script>
 /* ═══ EXPAND A CARD OVER THE WHOLE WINDOW ═══════════════════
