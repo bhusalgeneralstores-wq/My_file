@@ -3971,6 +3971,47 @@ html[data-mode] .view-welcome{background-size:100% 100%,auto 164px}
 
 
 
+
+/* ══ CURRENT, RUNNING ALONG WHAT IS DONE ══════════════
+   The programme moves power, so the bars read as conductors:
+   a fine current runs down the filled part and stops dead at
+   the completion point. The streak is a tiled gradient shifted
+   by exactly one tile, so it is a transform the compositor can
+   carry rather than a repaint on every frame.              */
+.kpi-bar-fill,.mini-fill,.act-bar-fill,.mfill{position:relative;overflow:hidden}
+.kpi-bar-fill::after,.mini-fill::after,.act-bar-fill::after,.mfill::after{
+  content:"";position:absolute;top:0;bottom:0;left:-118px;right:-118px;
+  pointer-events:none;
+  background-image:linear-gradient(90deg,
+    rgba(255,255,255,0) 0%,
+    rgba(255,255,255,.10) 24%,
+    rgba(255,255,255,.46) 50%,
+    rgba(255,255,255,.10) 76%,
+    rgba(255,255,255,0) 100%);
+  background-size:118px 100%;
+  background-repeat:repeat-x;
+  animation:curflow 2.3s linear infinite}
+@keyframes curflow{from{transform:translateX(0)} to{transform:translateX(118px)}}
+
+/* the head of the current, brightening where the work has reached */
+.act-bar-fill::before,.mfill::before{
+  content:"";position:absolute;top:0;bottom:0;right:0;width:9px;z-index:1;
+  pointer-events:none;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.72));
+  animation:curtip 2.1s ease-in-out infinite}
+@keyframes curtip{0%,100%{opacity:.3} 50%{opacity:.95}}
+
+/* nothing to carry: no current */
+.mfill.zero::after,.mfill.zero::before{display:none}
+@media(prefers-reduced-motion:reduce){
+  .kpi-bar-fill::after,.mini-fill::after,.act-bar-fill::after,.mfill::after,
+  .act-bar-fill::before,.mfill::before{animation:none;opacity:.45}
+}
+@media print{
+  .kpi-bar-fill::after,.mini-fill::after,.act-bar-fill::after,.mfill::after,
+  .act-bar-fill::before,.mfill::before{display:none}
+}
+
 /* ══ BROCHURE FLIPBOOK ════════════════════════════════════
    Pages are drawn onto canvases and bound into leaves that
    turn on their spine. Falls back to the browser's own PDF
