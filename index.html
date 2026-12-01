@@ -2000,6 +2000,19 @@ function renderPaceNote(){
     '</em>';
 }
 
+
+/* Bars all starting together reads as one mechanism ticking; a spread
+   of offsets reads as a network with current moving through it. */
+function staggerFlow(){
+  var els = document.querySelectorAll('.kpi-bar-fill,.mini-fill,.act-bar-fill,.mfill');
+  for(var i = 0; i < els.length; i++){
+    var e = els[i];
+    e.style.setProperty('--fd', (-((i * 0.41) % 1.9)).toFixed(2) + 's');
+    e.style.setProperty('--fs', (0.55 + (i % 5) * 0.047).toFixed(3) + 's');
+    e.style.setProperty('--cs', (1.72 + (i % 7) * 0.115).toFixed(2) + 's');
+  }
+}
+
 function renderTiles(){
   var el = document.getElementById('tiles');
   if(!el) return;
@@ -3190,6 +3203,7 @@ function renderAll(){
   renderRisks();
   renderLearning();
   if(typeof tagMotifs === 'function'){ tagMotifs(); heroPower(); }
+  staggerFlow();
   var chip = document.getElementById('period-chip');
   if(chip){
     if(isAll()){
@@ -3983,36 +3997,50 @@ html[data-mode] .view-welcome{background-size:100% 100%,auto 164px}
    carry rather than a repaint on every frame.              */
 .kpi-bar-fill,.mini-fill,.act-bar-fill,.mfill{position:relative;overflow:hidden}
 .kpi-bar-fill::after,.mini-fill::after,.act-bar-fill::after,.mfill::after{
-  content:"";position:absolute;top:0;bottom:0;left:-118px;right:-118px;
+  content:"";position:absolute;top:0;bottom:0;left:-26px;right:-26px;
   pointer-events:none;
   background-image:linear-gradient(90deg,
     rgba(255,255,255,0) 0%,
-    rgba(255,255,255,.10) 24%,
-    rgba(255,255,255,.46) 50%,
-    rgba(255,255,255,.10) 76%,
+    rgba(255,255,255,.07) 20%,
+    rgba(255,255,255,.34) 50%,
+    rgba(255,255,255,.07) 80%,
     rgba(255,255,255,0) 100%);
-  background-size:118px 100%;
+  background-size:26px 100%;
   background-repeat:repeat-x;
-  animation:curflow 2.3s linear infinite}
-@keyframes curflow{from{transform:translateX(0)} to{transform:translateX(118px)}}
+  animation:curflow var(--fs,.62s) linear infinite;
+  animation-delay:var(--fd,0s)}
+@keyframes curflow{from{transform:translateX(0)} to{transform:translateX(26px)}}
 
-/* the head of the current, brightening where the work has reached */
-.act-bar-fill::before,.mfill::before{
-  content:"";position:absolute;top:0;bottom:0;right:0;width:9px;z-index:1;
+/* a charge running the length of what is done, over and over */
+.kpi-bar-fill::before,.mini-fill::before,.act-bar-fill::before,.mfill::before{
+  content:"";position:absolute;top:0;bottom:0;left:0;width:100%;z-index:1;
   pointer-events:none;
-  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.72));
-  animation:curtip 2.1s ease-in-out infinite}
-@keyframes curtip{0%,100%{opacity:.3} 50%{opacity:.95}}
+  background-image:linear-gradient(90deg,
+    rgba(255,255,255,0) 20%,
+    rgba(255,255,255,.08) 32%,
+    rgba(255,255,255,.26) 43%,
+    rgba(255,255,255,.52) 48%,
+    rgba(255,255,255,.92) 51%,
+    rgba(255,255,255,.30) 54%,
+    rgba(255,255,255,0) 59%);
+  animation:curcharge var(--cs,1.9s) cubic-bezier(.42,0,.58,1) infinite;
+  animation-delay:var(--fd,0s)}
+@keyframes curcharge{
+  0%{transform:translateX(-100%)}
+  72%,100%{transform:translateX(100%)}}
 
 /* nothing to carry: no current */
 .mfill.zero::after,.mfill.zero::before{display:none}
 @media(prefers-reduced-motion:reduce){
-  .kpi-bar-fill::after,.mini-fill::after,.act-bar-fill::after,.mfill::after,
-  .act-bar-fill::before,.mfill::before{animation:none;opacity:.45}
+  .kpi-bar-fill::after,.mini-fill::after,.act-bar-fill::after,.mfill::after{
+    animation:none;opacity:.4}
+  .kpi-bar-fill::before,.mini-fill::before,.act-bar-fill::before,.mfill::before{
+    display:none}
 }
 @media print{
   .kpi-bar-fill::after,.mini-fill::after,.act-bar-fill::after,.mfill::after,
-  .act-bar-fill::before,.mfill::before{display:none}
+  .kpi-bar-fill::before,.mini-fill::before,.act-bar-fill::before,.mfill::before{
+    display:none}
 }
 
 /* ══ BROCHURE FLIPBOOK ════════════════════════════════════
