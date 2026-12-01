@@ -1201,7 +1201,7 @@ html[data-mode="view"] .view-welcome{
       <i class="ti ti-table-import"></i> Load from Excel
     </button>
     <input type="file" id="excel-file-input" accept=".xlsx,.xls" style="display:none" onchange="handleExcelUpload(event)">
-    <button class="tb-btn" id="install-btn" onclick="installApp()" style="display:none"
+    <button class="tb-btn" id="install-btn" onclick="installApp()"
           title="Install this dashboard as an app">
     <i class="ti ti-download"></i>Install
   </button>
@@ -1690,6 +1690,11 @@ function openModal(title, bodyHtml, type, editId){
   _editId    = editId || null;
   document.getElementById('m-title').textContent = title;
   document.getElementById('m-body').innerHTML    = bodyHtml;
+  /* an 'info' panel has nothing to save, so it gets one button */
+  var save = document.querySelector('#modal-box .m-save'),
+      cancel = document.querySelector('#modal-box .m-cancel');
+  if(save) save.style.display = (type === 'info') ? 'none' : '';
+  if(cancel) cancel.textContent = (type === 'info') ? 'Close' : 'Cancel';
   document.getElementById('modal-overlay').classList.add('open');
 }
 function closeModal(){
@@ -4573,6 +4578,26 @@ main[data-route="overview"] .route-head{display:none}
 @media print{
   .snav,.route-head,.nav-cards{display:none !important}
 }
+
+/* ══ INSTALL PANEL ═══════════════════════════════ */
+.ins-p{font-family:var(--body);font-size:15px;color:var(--ink2);
+  line-height:1.65;margin:0 0 14px}
+.ins-steps{font-family:var(--body);font-size:14.5px;color:var(--ink2);
+  line-height:1.7;margin:0 0 18px;padding-left:20px}
+.ins-steps li{margin-bottom:7px}
+.ins-check{border:1px solid var(--border);border-radius:var(--r);
+  padding:13px 14px;background:var(--surface)}
+.ins-ct{font-family:var(--body);font-size:12.5px;font-weight:600;
+  letter-spacing:.05em;text-transform:uppercase;color:var(--ink4);
+  margin-bottom:9px}
+.ins-r{display:flex;justify-content:space-between;gap:14px;
+  font-family:var(--body);font-size:14px;padding:4px 0;color:var(--ink2)}
+.ins-r span:last-child{font-weight:600;flex:none}
+.ins-r.yes span:last-child{color:var(--accent)}
+.ins-r.no span:last-child{color:var(--red2)}
+.ins-r.wait span:last-child{color:var(--ink4)}
+.ins-note{font-family:var(--body);font-size:13.5px;color:var(--ink3);
+  line-height:1.6;margin-top:11px;padding-top:11px;border-top:1px solid var(--border)}
 </style>
 <script>
 /* ═══ EXPAND A CARD OVER THE WHOLE WINDOW ═══════════════════
@@ -4727,11 +4752,17 @@ var deferredInstall = null;
 
 var SECURE = location.protocol === 'https:' ||
              location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+
+/* already running as an installed app? then there is nothing to offer */
+function isInstalled(){
+  return window.matchMedia('(display-mode: standalone)').matches ||
+         window.matchMedia('(display-mode: window-controls-overlay)').matches ||
+         window.navigator.standalone === true;
+}
+
 if('serviceWorker' in navigator && SECURE){
   window.addEventListener('load', function(){
     navigator.serviceWorker.register('sw.js').then(function(reg){
-      /* a new version waiting means the page it replaces is already
-         open; take over at once so the next view is the new one */
       if(reg.waiting) reg.waiting.postMessage('skip-waiting');
       reg.addEventListener('updatefound', function(){
         var w = reg.installing;
@@ -4751,25 +4782,105 @@ if('serviceWorker' in navigator && SECURE){
 window.addEventListener('beforeinstallprompt', function(e){
   e.preventDefault();
   deferredInstall = e;
-  var b = document.getElementById('install-btn');
-  if(b) b.style.display = '';
 });
-
-function installApp(){
-  if(!deferredInstall) return;
-  deferredInstall.prompt();
-  deferredInstall.userChoice.then(function(){
-    deferredInstall = null;
-    var b = document.getElementById('install-btn');
-    if(b) b.style.display = 'none';
-  });
-}
 
 window.addEventListener('appinstalled', function(){
   deferredInstall = null;
   var b = document.getElementById('install-btn');
   if(b) b.style.display = 'none';
 });
+
+/* Clicking Install uses the browser's own prompt when there is one.
+   When there is not — Safari, or something missing from the upload —
+   it opens the manual route and checks the four things installability
+   actually depends on, so a failure names itself. */
+function installApp(){
+  if(deferredInstall){
+    deferredInstall.prompt();
+    deferredInstall.userChoice.then(function(){ deferredInstall = null; });
+    return;
+  }
+  var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var steps = ios
+    ? '<li>Tap the <strong>Share</strong> button at the bottom of Safari.</li>' +
+      '<li>Choose <strong>Add to Home Screen</strong>.</li>' +
+      '<li>Tap <strong>Add</strong>. Safari has no automatic prompt, so this is the way on iPhone and iPad.</li>'
+    : '<li>Look for the <strong>install icon</strong> at the right-hand end of the address bar ' +
+      '(a screen with a downward arrow) and click it.</li>' +
+      '<li>Or open the browser menu (<strong>&hellip;</strong> or <strong>&vellip;</strong>) and choose ' +
+      '<strong>Apps &rsaquo; Install this site as an app</strong>, or <strong>Cast, save and share &rsaquo; Install</strong>.</li>' +
+      '<li>On Android Chrome: menu &rsaquo; <strong>Add to Home screen</strong>.</li>';
+
+  openModal('Install this dashboard',
+    '<p class="ins-p">This dashboard can be installed as an app, with its own icon, its own ' +
+    'window, and the ability to open without a connection.</p>' +
+    '<ol class="ins-steps">' + steps + '</ol>' +
+    '<div class="ins-check" id="ins-check">' +
+      '<div class="ins-ct">Checking what the browser needs&hellip;</div></div>', 'info');
+  installCheck();
+}
+
+/* the four conditions a browser requires, reported one by one */
+function installCheck(){
+  var box = document.getElementById('ins-check');
+  if(!box) return;
+  var rows = [];
+
+  function draw(){
+    box.innerHTML = '<div class="ins-ct">What this page offers the browser</div>' +
+      rows.map(function(r){
+        var cls = r.ok === null ? 'wait' : (r.ok ? 'yes' : 'no');
+        return '<div class="ins-r ' + cls + '"><span>' + r.k + '</span>' +
+               '<span>' + r.v + '</span></div>';
+      }).join('') +
+      (rows.every(function(r){ return r.ok; })
+        ? '<div class="ins-note">Everything needed is in place. If no prompt appears, use the ' +
+          'steps above — some browsers only offer the prompt after a little use, and some never do.</div>'
+        : '<div class="ins-note">Anything marked in red has to be fixed before a browser will offer ' +
+          'to install the page. Each file belongs in the <strong>same folder as index.html</strong>.</div>');
+  }
+
+  function add(k, ok, v){ rows.push({k:k, ok:ok, v:v}); draw(); }
+
+  add('Served over HTTPS', SECURE, SECURE ? 'yes' : location.protocol);
+
+  var files = ['manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png'];
+  files.forEach(function(f){
+    var row = {k: f, ok: null, v: 'checking'};
+    rows.push(row); draw();
+    fetch(f, {cache: 'no-store'}).then(function(r){
+      var html = (r.headers.get('content-type') || '').indexOf('text/html') > -1;
+      row.ok = r.ok && !html;
+      row.v = r.ok ? (html ? 'not found (404 page)' : 'found') : 'HTTP ' + r.status;
+      draw();
+    }).catch(function(){ row.ok = false; row.v = 'unreachable'; draw(); });
+  });
+
+  if('serviceWorker' in navigator){
+    var sw = {k:'Service worker', ok:null, v:'checking'};
+    rows.push(sw); draw();
+    navigator.serviceWorker.getRegistration().then(function(reg){
+      sw.ok = !!reg; sw.v = reg ? 'registered' : 'not registered';
+      draw();
+    }).catch(function(){ sw.ok = false; sw.v = 'failed'; draw(); });
+  } else {
+    add('Service worker', false, 'not supported by this browser');
+  }
+}
+
+/* hide the button inside the installed app itself */
+(function(){
+  function sync(){
+    var b = document.getElementById('install-btn');
+    if(b) b.style.display = isInstalled() ? 'none' : '';
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sync);
+  else sync();
+  try{
+    window.matchMedia('(display-mode: standalone)').addEventListener('change', sync);
+  }catch(e){}
+})();
 </script>
 <div id="data-toast"></div>
 <div id="save-toast">✓ Saved</div>
