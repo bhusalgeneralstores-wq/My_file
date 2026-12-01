@@ -1,0 +1,29 @@
+{
+  "name": "POWER-GIF MEAL Dashboard",
+  "short_name": "POWER-GIF",
+  "description": "Monitoring, Evaluation, Accountability & Learning for Powering Nepal's Green Industrial Future, Birgunj-Simara Industrial Corridor.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#faf8f4",
+  "theme_color": "#1f5d3c",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["productivity", "business", "utilities"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Activities", "short_name": "Activities", "url": "./#/activities",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Risk Tracker", "short_name": "Risks", "url": "./#/risks",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Brochure", "short_name": "Brochure", "url": "./#/brochure",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}

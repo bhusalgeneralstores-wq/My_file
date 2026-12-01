@@ -4,6 +4,22 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Power-GIF MEAL Dashboard</title>
+
+<!-- ══ INSTALLABLE APP ═══════════════════════════════
+     Served over HTTPS with a manifest and a service worker, so
+     Android, iOS and desktop will all install it to the home
+     screen or Start menu and open it without browser chrome. -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c18" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Monitoring, Evaluation, Accountability and Learning for Powering Nepal's Green Industrial Future, Birgunj-Simara Industrial Corridor.">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="POWER-GIF">
+<meta name="mobile-web-app-capable" content="yes">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <meta name="googlebot" content="noindex, nofollow">
@@ -1185,7 +1201,11 @@ html[data-mode="view"] .view-welcome{
       <i class="ti ti-table-import"></i> Load from Excel
     </button>
     <input type="file" id="excel-file-input" accept=".xlsx,.xls" style="display:none" onchange="handleExcelUpload(event)">
-    <button class="tb-btn" onclick="window.print()">
+    <button class="tb-btn" id="install-btn" onclick="installApp()" style="display:none"
+          title="Install this dashboard as an app">
+    <i class="ti ti-download"></i>Install
+  </button>
+  <button class="tb-btn" onclick="window.print()">
       <i class="ti ti-printer"></i> Print / Export
     </button>
   </div>
@@ -4059,7 +4079,18 @@ function applyWorkbook(buffer, isAuto){
   }
   function diagClear(){
     var el = document.getElementById('data-diag');
-    if(el) el.style.display = 'none';
+    if(el){ el.style.display = 'none'; el.classList.remove('dg-quiet'); }
+  }
+  /* the offline note: information, not a fault */
+  function diagOffline(){
+    var el = document.getElementById('data-diag');
+    if(!el) return;
+    el.classList.add('dg-quiet');
+    el.innerHTML = '<div class="dg-h"><i class="ti ti-refresh"></i> Offline \u2014 showing the ' +
+                   'last figures received</div>' +
+                   '<div class="dg-b">The dashboard will pick up any newer data on its own ' +
+                   'once you are back online.</div>';
+    el.style.display = 'block';
   }
 
   function load(isFirst){
@@ -4151,6 +4182,16 @@ function applyWorkbook(buffer, isAuto){
             'and that the name is exactly <code>data.xlsx</code> — GitHub Pages is case-sensitive, ' +
             'so <code>Data.xlsx</code> will not be found. Also confirm Windows has not saved it as ' +
             '<code>data.xlsx.xlsx</code>.');
+        } else if(navigator.onLine === false || /Failed to fetch|NetworkError/i.test(err.message)){
+          /* Installed and offline: the figures on screen are the ones
+             saved last time, which is the right thing to show — say so
+             quietly rather than crying failure. */
+          var have = (typeof S !== 'undefined') &&
+                     (S.activities.length || S.kpis.length || S.outcomes.length);
+          if(have) diagOffline(); else
+            diag('No connection, and nothing saved yet',
+              'The dashboard could not reach <code>data.xlsx</code> and has no earlier copy to fall ' +
+              'back on. Connect once and it will keep working offline after that.');
         } else {
           diag('Could not load the data file', 'The browser reported: <code>' +
             err.message + '</code>. Open the developer console for more detail.');
@@ -4207,6 +4248,8 @@ function applyWorkbook(buffer, isAuto){
   transition:opacity .25s,transform .25s;pointer-events:none;z-index:999;
   letter-spacing:.01em}
 #data-toast.show{opacity:1;transform:translate(-50%,0)}
+#data-diag.dg-quiet{background:var(--card);border-color:var(--border2)}
+#data-diag.dg-quiet .dg-h{color:var(--ink2)}
 #data-diag{display:none;background:var(--amber-lt);border:1px solid var(--amber2);
   border-left:3px solid var(--amber2);border-radius:var(--r);
   padding:1rem 1.2rem;margin:0 0 1.4rem;font-family:var(--body)}
@@ -4670,6 +4713,63 @@ main[data-route="overview"] .route-head{display:none}
   window.zoomCard = open;
   window.zoomClose = close;
 })();
+</script>
+
+<script>
+/* ═══ INSTALL ═════════════════════════════════
+   The service worker is what lets the dashboard open without a
+   network and what makes browsers treat it as installable. It
+   only works over https (or localhost), so opening the file
+   straight off disk simply skips all of this.
+   Safari on iOS offers no install prompt at all — there it is
+   Share → Add to Home Screen, and the button stays hidden. */
+var deferredInstall = null;
+
+var SECURE = location.protocol === 'https:' ||
+             location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+if('serviceWorker' in navigator && SECURE){
+  window.addEventListener('load', function(){
+    navigator.serviceWorker.register('sw.js').then(function(reg){
+      /* a new version waiting means the page it replaces is already
+         open; take over at once so the next view is the new one */
+      if(reg.waiting) reg.waiting.postMessage('skip-waiting');
+      reg.addEventListener('updatefound', function(){
+        var w = reg.installing;
+        if(!w) return;
+        w.addEventListener('statechange', function(){
+          if(w.state === 'installed' && navigator.serviceWorker.controller){
+            w.postMessage('skip-waiting');
+          }
+        });
+      });
+    }).catch(function(e){
+      if(window.console) console.warn('Offline support unavailable:', e);
+    });
+  });
+}
+
+window.addEventListener('beforeinstallprompt', function(e){
+  e.preventDefault();
+  deferredInstall = e;
+  var b = document.getElementById('install-btn');
+  if(b) b.style.display = '';
+});
+
+function installApp(){
+  if(!deferredInstall) return;
+  deferredInstall.prompt();
+  deferredInstall.userChoice.then(function(){
+    deferredInstall = null;
+    var b = document.getElementById('install-btn');
+    if(b) b.style.display = 'none';
+  });
+}
+
+window.addEventListener('appinstalled', function(){
+  deferredInstall = null;
+  var b = document.getElementById('install-btn');
+  if(b) b.style.display = 'none';
+});
 </script>
 <div id="data-toast"></div>
 <div id="save-toast">✓ Saved</div>
