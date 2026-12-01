@@ -2733,6 +2733,272 @@ function renderLearningAll(){
 ══════════════════════════════════════════════════════════ */
 var BROCH_FILE = 'brochure.pdf';
 
+/* ═════════════════════════════════════════════════
+   THE BROCHURE AS A FLIPBOOK
+   Pages are rendered to canvases by PDF.js and bound into
+   leaves that turn on a spine. PDF.js is fetched from the two
+   files beside index.html, and only once there is a brochure
+   worth showing — so the dashboard costs nothing extra to load
+   for anyone who never opens it. Miss those files out and the
+   panel quietly falls back to the browser's own PDF viewer,
+   which is what it used before.
+══════════════════════════════════════════════════ */
+var FB = {url:null, doc:null, n:0, leaf:0, ratio:0.707, single:false,
+          lib:null, busy:false, w:0, h:0, drawn:{}};
+
+var FB_PREV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" '
+  + 'stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+var FB_NEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" '
+  + 'stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>';
+
+function fbLib(){
+  if(FB.lib) return FB.lib;
+  FB.lib = import('./pdf.min.js').then(function(m){
+    var lib = m && m.getDocument ? m : (m && m.default) || m;
+    if(!lib || !lib.getDocument) throw new Error('pdf.js did not load');
+    lib.GlobalWorkerOptions.workerSrc = 'pdf.worker.min.js';
+    return lib;
+  });
+  return FB.lib;
+}
+
+function fbShell(){
+  return '<div class="fb" id="fb" tabindex="0">' +
+    '<div class="fb-load" id="fb-load"><i class="ti ti-player-play"></i>Opening the brochure\u2026</div>' +
+    '<div class="fb-stage" id="fb-stage" style="display:none">' +
+      '<div class="fb-book" id="fb-book"></div></div>' +
+    '<div class="fb-bar" id="fb-bar" style="display:none">' +
+      '<button class="fb-nav" id="fb-prev" type="button" aria-label="Previous page">' + FB_PREV + '</button>' +
+      '<span class="fb-count" id="fb-count"></span>' +
+      '<button class="fb-nav" id="fb-next" type="button" aria-label="Next page">' + FB_NEXT + '</button>' +
+    '</div></div>';
+}
+
+function fbStart(url){
+  FB.url = url; FB.doc = null; FB.leaf = 0; FB.drawn = {};
+  var body = document.getElementById('broch-body');
+  if(!body) return;
+  body.innerHTML = fbShell();
+  fbLib()
+    .then(function(lib){ return lib.getDocument({url:url}).promise; })
+    .then(function(doc){
+      FB.doc = doc; FB.n = doc.numPages;
+      return doc.getPage(1);
+    })
+    .then(function(p){
+      var v = p.getViewport({scale:1});
+      FB.ratio = v.width / v.height;
+      fbBuild();
+    })
+    .catch(function(e){ fbFallback(url, e); });
+}
+
+/* the browser's own viewer, as before */
+function fbFallback(url, err){
+  var body = document.getElementById('broch-body');
+  if(!body) return;
+  if(err && window.console) console.warn('Flipbook unavailable, using the built-in viewer:', err);
+  body.innerHTML = '<iframe class="broch-frame" src="' + url + '#view=FitH" title="Project brochure"></iframe>';
+}
+
+function fbLeaves(){ return Math.ceil(FB.n / 2); }
+/* An odd-page document ends on a right-hand page, so its last leaf is
+   never turned; an even one ends on a left-hand page, so it is. */
+function fbMaxLeaf(){ var L = fbLeaves(); return FB.n % 2 === 0 ? L : L - 1; }
+
+function fbBuild(){
+  var book = document.getElementById('fb-book');
+  if(!book) return;
+  var html = '', L = fbLeaves();
+  for(var i = 0; i < L; i++){
+    html += '<div class="fb-leaf" data-i="' + i + '">' +
+              '<div class="fb-face fb-front" data-p="' + (2*i+1) + '"></div>' +
+              '<div class="fb-face fb-back' + (2*i+2 > FB.n ? ' fb-blank' : '') +
+                '" data-p="' + (2*i+2 > FB.n ? 0 : 2*i+2) + '"></div>' +
+            '</div>';
+  }
+  html += '<div class="fb-one" id="fb-one" style="display:none"></div>' +
+          '<div class="fb-spine"></div>' +
+          '<div class="fb-hit prev" id="fb-hit-prev" title="Previous page"></div>' +
+          '<div class="fb-hit next" id="fb-hit-next" title="Next page"></div>';
+  book.innerHTML = html;
+  document.getElementById('fb-load').style.display = 'none';
+  document.getElementById('fb-stage').style.display = '';
+  document.getElementById('fb-bar').style.display = '';
+  fbWire();
+  fbFit();
+  fbPaint();
+}
+
+function fbFit(){
+  var stage = document.getElementById('fb-stage'),
+      book  = document.getElementById('fb-book');
+  if(!stage || !book) return;
+  var fb = document.getElementById('fb');
+  var avail = Math.max(240, stage.clientWidth - 4);
+  var was = FB.single;
+  FB.single = avail < 660;
+  if(was !== FB.single){
+    if(FB.single){
+      var sp = fbSpread();
+      FB.page = sp.right || sp.left || 1;
+    } else {
+      var p = FB.page || 1;
+      FB.leaf = p % 2 === 0 ? p / 2 : (p - 1) / 2;
+    }
+  }
+  fb.classList.toggle('single', FB.single);
+  var across = FB.single ? 1 : 2;
+  var zoomed = !!(fb.closest && fb.closest('.zoom-stage'));
+  var maxH = zoomed ? Math.max(300, window.innerHeight - 310) : 560;
+  var w = avail, h = (w / across) / FB.ratio;
+  if(h > maxH){ h = maxH; w = h * FB.ratio * across; }
+  FB.w = Math.round(w); FB.h = Math.round(h);
+  book.style.width = FB.w + 'px';
+  book.style.height = FB.h + 'px';
+  var pw = Math.round(FB.w / across);
+  [].forEach.call(book.querySelectorAll('.fb-leaf'), function(l){
+    l.style.width = pw + 'px';
+    l.style.left = FB.single ? '0px' : pw + 'px';
+  });
+  var sh = book.querySelector('.fb-shadow');
+  if(!sh){ sh = document.createElement('div'); sh.className = 'fb-shadow'; book.appendChild(sh); }
+}
+
+/* Which pages face the reader at the moment: at leaf 0 that is the
+   cover alone, after that a left page and a right page. */
+function fbSpread(){
+  var n = FB.leaf;
+  return {left: n > 0 ? 2*n : 0, right: 2*n + 1 <= FB.n ? 2*n + 1 : 0};
+}
+
+function fbPaint(){
+  var book = document.getElementById('fb-book');
+  if(!book) return;
+  var L = fbLeaves();
+  var one = document.getElementById('fb-one');
+  if(FB.single){
+    if(!FB.page) FB.page = 1;
+    if(one){
+      one.style.display = '';
+      fbDraw(FB.page, one);
+    }
+    book.style.transform = '';
+    var c1 = document.getElementById('fb-count');
+    if(c1) c1.innerHTML = '<b>' + FB.page + '</b> of ' + FB.n;
+    var p1 = document.getElementById('fb-prev'), n1 = document.getElementById('fb-next');
+    if(p1) p1.disabled = FB.page <= 1;
+    if(n1) n1.disabled = FB.page >= FB.n;
+    return;
+  }
+  if(one) one.style.display = 'none';
+  [].forEach.call(book.querySelectorAll('.fb-leaf'), function(l){
+    var i = +l.dataset.i, turned = i < FB.leaf;
+    l.classList.toggle('flipped', turned);
+    l.style.zIndex = turned ? (i + 1) : (L - i + 1);
+    l.style.display = (FB.single && i !== FB.leaf && i !== FB.leaf - 1) ? 'none' : '';
+  });
+  /* draw what is visible, and the next leaf either way */
+  [FB.leaf - 1, FB.leaf, FB.leaf + 1].forEach(function(i){
+    if(i < 0 || i >= L) return;
+    fbDraw(2*i + 1); fbDraw(2*i + 2);
+  });
+  var sp = fbSpread(), c = document.getElementById('fb-count');
+  if(c){
+    c.innerHTML = sp.left
+      ? '<b>' + sp.left + (sp.right ? '\u2013' + sp.right : '') + '</b> of ' + FB.n
+      : '<b>' + (sp.right || 1) + '</b> of ' + FB.n;
+  }
+  var pv = document.getElementById('fb-prev'), nx = document.getElementById('fb-next');
+  if(pv) pv.disabled = FB.leaf <= 0;
+  if(nx) nx.disabled = FB.leaf >= fbMaxLeaf();
+  /* centre the book when only one page is facing the reader */
+  var off = 0;
+  if(!FB.single){
+    if(FB.leaf === 0) off = FB.w / 4;
+    else if(FB.leaf === fbMaxLeaf() && FB.n % 2 === 0) off = -FB.w / 4;
+  }
+  book.style.transform = 'translateX(' + Math.round(off) + 'px)';
+}
+
+function fbDraw(p, target){
+  if(!p || p > FB.n || !FB.doc) return;
+  var face = target || document.querySelector('.fb-face[data-p="' + p + '"]');
+  if(!face) return;
+  var across = FB.single ? 1 : 2;
+  var want = Math.round((FB.w / across) * Math.min(2, window.devicePixelRatio || 1));
+  var key = p + (target ? ':1' : ':2');
+  if(FB.drawn[key] && FB.drawn[key] >= want) return;
+  FB.drawn[key] = want;
+  FB.doc.getPage(p).then(function(pg){
+    var v0 = pg.getViewport({scale:1});
+    var vp = pg.getViewport({scale: want / v0.width});
+    var cv = face.querySelector('canvas');
+    if(!cv){ cv = document.createElement('canvas'); face.appendChild(cv); }
+    cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    return pg.render({canvasContext: cv.getContext('2d'), viewport: vp}).promise;
+  }).catch(function(){ FB.drawn[key] = 0; });
+}
+
+function fbGo(d){
+  if(FB.single){
+    var tp = (FB.page || 1) + d;
+    if(tp < 1 || tp > FB.n || FB.busy) return;
+    FB.busy = true;
+    var one = document.getElementById('fb-one');
+    var cls = d > 0 ? 'turn-next' : 'turn-prev';
+    if(one) one.classList.add(cls);
+    setTimeout(function(){
+      FB.page = tp;
+      fbPaint();
+      if(one) one.classList.remove(cls);
+      setTimeout(function(){ FB.busy = false; }, 340);
+    }, 340);
+    return;
+  }
+  var t = FB.leaf + d;
+  if(t < 0 || t > fbMaxLeaf() || FB.busy) return;
+  FB.busy = true;
+  var moving = document.querySelector('.fb-leaf[data-i="' + (d > 0 ? FB.leaf : FB.leaf - 1) + '"]');
+  if(moving) moving.classList.add('turning');
+  FB.leaf = t;
+  fbPaint();
+  setTimeout(function(){
+    if(moving) moving.classList.remove('turning');
+    FB.busy = false;
+    fbPaint();
+  }, 760);
+}
+
+function fbWire(){
+  var fb = document.getElementById('fb');
+  if(!fb) return;
+  document.getElementById('fb-prev').onclick = function(){ fbGo(-1); };
+  document.getElementById('fb-next').onclick = function(){ fbGo(1); };
+  document.getElementById('fb-hit-prev').onclick = function(){ fbGo(-1); };
+  document.getElementById('fb-hit-next').onclick = function(){ fbGo(1); };
+  fb.addEventListener('keydown', function(e){
+    if(e.key === 'ArrowRight'){ e.preventDefault(); fbGo(1); }
+    if(e.key === 'ArrowLeft'){ e.preventDefault(); fbGo(-1); }
+  });
+  /* swipe */
+  var x0 = null;
+  fb.addEventListener('pointerdown', function(e){ x0 = e.clientX; });
+  fb.addEventListener('pointerup', function(e){
+    if(x0 === null) return;
+    var dx = e.clientX - x0; x0 = null;
+    if(Math.abs(dx) > 45) fbGo(dx < 0 ? 1 : -1);
+  });
+  if(window.ResizeObserver && !FB.ro){
+    FB.ro = new ResizeObserver(function(){
+      clearTimeout(FB.rt);
+      FB.rt = setTimeout(function(){ if(document.getElementById('fb-book')){ fbFit(); fbPaint(); } }, 140);
+    });
+  }
+  if(FB.ro){ try{ FB.ro.disconnect(); FB.ro.observe(document.getElementById('fb-stage')); }catch(e){} }
+}
+
+
 function brochShow(url, local){
   var sec  = document.getElementById('broch-sec');
   var body = document.getElementById('broch-body');
@@ -2748,10 +3014,15 @@ function brochShow(url, local){
       '<i class="ti ti-external-link"></i>Open</a>' +
     (local ? '' :
     '<a class="broch-btn prim" href="'+url+'" download><i class="ti ti-download"></i>Download</a>');
-  body.innerHTML = '<iframe class="broch-frame" src="'+url+'#view=FitH" title="Project brochure"></iframe>' +
-    (local ? '<div class="broch-note"><i class="ti ti-info-circle"></i>' +
-             'This preview is only in your browser. Commit the file as <code>' + BROCH_FILE +
-             '</code> next to index.html to publish it.</div>' : '');
+  fbStart(url);
+  if(local){
+    var note = document.createElement('div');
+    note.className = 'broch-note';
+    note.innerHTML = '<i class="ti ti-info-circle"></i>' +
+      'This preview is only in your browser. Commit the file as <code>' + BROCH_FILE +
+      '</code> next to index.html to publish it.';
+    body.appendChild(note);
+  }
 }
 
 function brochPrompt(){
@@ -3698,6 +3969,77 @@ html[data-mode] .view-welcome{background-size:100% 100%,auto 164px}
   .foot-partners{box-shadow:none;border-color:#d4d0c8}
 }
 
+
+
+/* ══ BROCHURE FLIPBOOK ════════════════════════════════════
+   Pages are drawn onto canvases and bound into leaves that
+   turn on their spine. Falls back to the browser's own PDF
+   viewer if the renderer isn't there.                      */
+.fb{position:relative}
+.fb-stage{position:relative;display:flex;justify-content:center;
+  padding:6px 0 2px;perspective:2400px;perspective-origin:50% 42%}
+.fb-book{position:relative;transform-style:preserve-3d;
+  transition:transform .5s cubic-bezier(.3,.1,.2,1)}
+@media(prefers-reduced-motion:reduce){.fb-book{transition:none}}
+.fb-shadow{position:absolute;left:4%;right:4%;bottom:-13px;height:22px;
+  background:radial-gradient(ellipse at center,rgba(0,0,0,.26),transparent 72%);
+  filter:blur(5px);pointer-events:none}
+[data-theme="dark"] .fb-shadow{background:radial-gradient(ellipse at center,rgba(0,0,0,.6),transparent 72%)}
+.fb-leaf{position:absolute;top:0;left:50%;height:100%;
+  transform-origin:left center;transform-style:preserve-3d;
+  transition:transform .74s cubic-bezier(.27,.07,.22,1)}
+.fb-leaf.flipped{transform:rotateY(-180deg)}
+.fb-face{position:absolute;inset:0;overflow:hidden;background:#fff;
+  -webkit-backface-visibility:hidden;backface-visibility:hidden;
+  box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.fb-face canvas{display:block;width:100%;height:100%}
+.fb-front{border-radius:2px 5px 5px 2px}
+.fb-back{transform:rotateY(180deg);border-radius:5px 2px 2px 5px}
+/* the gutter shadow falls away from the spine on each face */
+.fb-face::after{content:"";position:absolute;inset:0;pointer-events:none}
+.fb-front::after{background:linear-gradient(to right,rgba(0,0,0,.17),rgba(0,0,0,.03) 7%,transparent 16%)}
+.fb-back::after{background:linear-gradient(to right,rgba(0,0,0,.17),rgba(0,0,0,.03) 7%,transparent 16%)}
+.fb-blank{background:var(--surface);box-shadow:inset 0 0 0 1px var(--border2)}
+.fb-leaf.turning{z-index:999}
+.fb-spine{position:absolute;top:0;bottom:0;left:50%;width:14px;margin-left:-7px;
+  background:linear-gradient(to right,transparent,rgba(0,0,0,.09),transparent);
+  pointer-events:none;z-index:900}
+.fb.single .fb-spine{display:none}
+.fb-hit{position:absolute;top:0;bottom:0;width:50%;z-index:950;cursor:pointer}
+.fb-hit.prev{left:0}
+.fb-hit.next{right:0}
+.fb.single .fb-leaf{display:none !important}
+/* one page at a time, turning in place */
+.fb-one{position:absolute;inset:0;background:#fff;border-radius:4px;
+  overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.16);
+  transform-origin:left center;backface-visibility:hidden;
+  transition:transform .34s ease,opacity .34s ease}
+.fb-one canvas{display:block;width:100%;height:100%}
+.fb-one.turn-next{transform:rotateY(-72deg);opacity:.25}
+.fb-one.turn-prev{transform:rotateY(72deg);opacity:.25}
+@media(prefers-reduced-motion:reduce){.fb-one{transition:none}}
+
+.fb-bar{display:flex;align-items:center;justify-content:center;gap:14px;
+  margin-top:20px;flex-wrap:wrap}
+.fb-nav{display:inline-flex;align-items:center;justify-content:center;
+  width:38px;height:38px;border-radius:50%;cursor:pointer;
+  background:var(--card);border:1px solid var(--border2);color:var(--ink2);
+  transition:color .15s ease,border-color .15s ease,opacity .15s ease}
+.fb-nav:hover:not(:disabled){color:var(--accent);border-color:var(--accent)}
+.fb-nav:disabled{opacity:.34;cursor:default}
+.fb-nav svg{width:18px;height:18px;display:block}
+.fb-count{font-family:var(--body);font-size:14px;color:var(--ink2);
+  min-width:118px;text-align:center;font-variant-numeric:tabular-nums}
+.fb-count b{font-weight:600}
+.fb-load{display:flex;align-items:center;justify-content:center;gap:9px;
+  height:280px;font-family:var(--body);font-size:14.5px;color:var(--ink3)}
+.fb-load i{font-size:19px;animation:fbspin 1.1s linear infinite}
+@keyframes fbspin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){
+  .fb-leaf{transition:none}
+  .fb-load i{animation:none}
+}
+@media print{.fb-bar,.fb-hit{display:none}}
 
 /* ══ PACE — WHERE THE PROGRAMME SHOULD BE BY NOW ══════════
    A reference, not a value: it stays in the neutral ink so it
