@@ -2190,6 +2190,7 @@ var VIDP = null;        /* the YouTube player, once the API is up */
 var VID_API = false;    /* API requested */
 var VID_IDS = [];       /* the YouTube films, in order */
 var VID_SOUND = false;
+var VID_TICK = null;    /* keeps the words in step with the reel */
 
 function vidYouTubeList(){
   return (S.videos || []).map(function(v){
@@ -2206,10 +2207,10 @@ function vidOverlay(v){
       (v && v.note ? '<p id="vid-p">' + esc(v.note) + '</p>'
                    : '<p id="vid-p" class="none"></p>') +
       '<div class="vid-ctrl">' +
-        '<button class="vc" type="button" onclick="vidStep(-1)" aria-label="Previous film">' +
+        '<button class="vc vc-step" type="button" onclick="vidStep(-1)" aria-label="Previous film">' +
           '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 5v14l-10-7z"/>' +
           '<rect x="5" y="5" width="2.2" height="14" rx="1"/></svg></button>' +
-        '<button class="vc" type="button" onclick="vidStep(1)" aria-label="Next film">' +
+        '<button class="vc vc-step" type="button" onclick="vidStep(1)" aria-label="Next film">' +
           '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l10-7z"/>' +
           '<rect x="16.8" y="5" width="2.2" height="14" rx="1"/></svg></button>' +
         '<button class="vc" id="vid-snd" type="button" onclick="vidSound()" ' +
@@ -2263,7 +2264,7 @@ function renderVideos(){
 
   var screen;
   if(src.kind === 'yt'){
-    screen = '<div class="vid-screen" id="vid-screen"></div>';
+    screen = '<div class="vid-screen"><div id="vid-player"></div></div>';
   } else if(src.kind === 'file'){
     screen = '<div class="vid-screen"><video src="' + esc(src.embed) + '" autoplay muted ' +
              'loop playsinline preload="metadata"></video></div>';
@@ -2291,6 +2292,7 @@ function renderVideos(){
 
   body.innerHTML = '<div class="vid-hero">' + screen + vidOverlay(cur) + '</div>' + rail;
   vidDots();
+  clearInterval(VID_TICK); VID_TICK = null;
   VIDP = null;
   if(src.kind === 'yt') vidBoot();
 }
@@ -2326,21 +2328,28 @@ function vidIds(){
 }
 
 function vidMake(){
-  var host = document.getElementById('vid-screen');
+  var host = document.getElementById('vid-player');
   if(!host || !window.YT || !window.YT.Player) return;
   var ids = vidIds();
   if(!ids.length) return;
   try{
-    VIDP = new YT.Player('vid-screen', {
+    VIDP = new YT.Player('vid-player', {
       host: 'https://www.youtube-nocookie.com',
       videoId: ids[0],
+      width: '100%', height: '100%',
       playerVars: {
         autoplay: 1, mute: 1, controls: 0, rel: 0, playsinline: 1,
         loop: 1, playlist: ids.join(','),
         iv_load_policy: 3, disablekb: 1, fs: 0, modestbranding: 1
       },
       events: {
-        onReady: function(e){ e.target.mute(); e.target.playVideo(); },
+        onReady: function(e){
+          e.target.mute(); e.target.playVideo();
+          /* the state event alone can still report the outgoing film
+             at a hand-over, so the words are checked on a slow tick */
+          clearInterval(VID_TICK);
+          VID_TICK = setInterval(vidSync, 1500);
+        },
         onStateChange: function(e){
           if(e.data === YT.PlayerState.PLAYING) vidSync();
         },
@@ -2352,7 +2361,7 @@ function vidMake(){
 
 /* the API could not be had: run the set as a plain looping embed */
 function vidPlain(){
-  var host = document.getElementById('vid-screen');
+  var host = document.querySelector('.vid-screen');
   if(!host || host.querySelector('iframe')) return;
   var ids = vidIds();
   if(!ids.length) return;
@@ -2364,6 +2373,23 @@ function vidPlain(){
 }
 
 /* when the player moves on by itself, bring the words with it */
+/* the title is written over the film as it changes: a fade, so the
+   set reads as one continuous reel rather than a list being stepped */
+function vidWrite(title, note){
+  var h = document.getElementById('vid-h'), p = document.getElementById('vid-p'),
+      o = document.querySelector('.vid-over');
+  if(!h) return;
+  var swap = function(){
+    h.textContent = title || '';
+    if(p){ p.textContent = note || ''; p.className = note ? '' : 'none'; }
+  };
+  if(!o || !window.matchMedia || matchMedia('(prefers-reduced-motion: reduce)').matches){
+    swap(); return;
+  }
+  o.classList.add('fade');
+  setTimeout(function(){ swap(); o.classList.remove('fade'); }, 420);
+}
+
 function vidSync(){
   if(!VIDP || !VIDP.getVideoData) return;
   var d;
@@ -2372,9 +2398,7 @@ function vidSync(){
   var hit = vidYouTubeList().filter(function(x){ return x.id === d.video_id; })[0];
   if(!hit || hit.v.id === VID_CUR) return;
   VID_CUR = hit.v.id;
-  var h = document.getElementById('vid-h'), p = document.getElementById('vid-p');
-  if(h) h.textContent = hit.v.title;
-  if(p){ p.textContent = hit.v.note || ''; p.className = hit.v.note ? '' : 'none'; }
+  vidWrite(hit.v.title, hit.v.note);
   vidDots();
   var rail = document.querySelectorAll('.vid-rail .vt');
   var list = S.videos || [];
@@ -5178,8 +5202,11 @@ html[data-mode="edit"] .vt-ed:focus-visible{display:flex}
   background:linear-gradient(140deg,var(--logo-teal),var(--accent) 58%,var(--logo-blue))}
 /* drawn larger than the box, so whatever YouTube paints at the very
    edge is cropped away; inert, so it is never asked to show its bar */
-.vid-screen iframe{position:absolute;top:50%;left:50%;
-  width:118%;height:118%;transform:translate(-50%,-50%);
+.vid-screen iframe,.vid-screen > div{
+  position:absolute !important;top:50% !important;left:50% !important;
+  transform:translate(-50%,-50%) !important;
+  width:124% !important;height:auto !important;aspect-ratio:16/9 !important;
+  max-width:none !important;max-height:none !important;
   border:0;pointer-events:none}
 .vid-screen video{position:absolute;inset:0;width:100%;height:100%;
   object-fit:cover;display:block}
@@ -5209,7 +5236,17 @@ html[data-mode="edit"] .vt-ed:focus-visible{display:flex}
 .vd{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.4);
   transition:background .25s ease,width .25s ease}
 .vd.on{background:#fff;width:20px;border-radius:4px}
-@media(prefers-reduced-motion:reduce){.vc,.vd{transition:none}}
+/* Nothing betrays that the reel holds more than one film: the
+   thumbnails, the step buttons and the dots are the author's tools,
+   so they belong to edit mode only. */
+html[data-mode="view"] .vid-rail,
+html[data-mode="view"] .vc-step,
+html[data-mode="view"] #vid-dots{display:none}
+html[data-mode="view"] .vid-ctrl{margin-top:13px}
+.vid-over h3,.vid-over p{transition:opacity .38s ease,transform .38s ease}
+.vid-over.fade h3,.vid-over.fade p{opacity:0;transform:translateY(7px)}
+@media(prefers-reduced-motion:reduce){.vc,.vd{transition:none}
+  .vid-over h3,.vid-over p{transition:none}}
 @media(max-width:560px){
   .vid-over h3{max-width:none}
   .vid-over p{display:none}
