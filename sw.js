@@ -18,7 +18,7 @@
    cache and lets the new page through.
    ═══════════════════════════════════════════════════════════ */
 
-const VERSION = 'pgif-v1';
+const VERSION = 'pgif-v2';
 const SHELL = VERSION + '-shell';
 const DATA  = VERSION + '-data';
 
@@ -37,6 +37,12 @@ const PRECACHE = [
 
 /* asked for over the network first — these change */
 const FRESH = /(\.xlsx|\.xls|brochure\.pdf)(\?|$)/i;
+
+/* Video and audio are left to the network entirely. A player asks for
+   byte ranges and expects 206 responses; the Cache API stores a plain
+   200, so a cached film would download whole and refuse to seek —
+   Safari will not play it at all. Not caching it keeps seeking right. */
+const MEDIA = /\.(mp4|webm|ogv|mov|m4v|m4a|mp3|wav)(\?|$)/i;
 
 self.addEventListener('install', event => {
   event.waitUntil(
@@ -81,6 +87,8 @@ self.addEventListener('fetch', event => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;   // leave other hosts alone
+  if (MEDIA.test(url.pathname)) return;              // see MEDIA above
+  if (req.headers.has('range')) return;              // any ranged request
 
   /* ── data: network first, cache only as a fallback ── */
   if (FRESH.test(url.pathname)) {
