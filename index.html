@@ -2191,6 +2191,20 @@ var VID_API = false;    /* API requested */
 var VID_IDS = [];       /* the YouTube films, in order */
 var VID_SOUND = false;
 var VID_TICK = null;    /* keeps the words in step with the reel */
+var VID_VT = null;      /* pending veil */
+
+/* The reel must never look like a player. YouTube paints a spinner
+   while it buffers and, between playlist items or on a pause, a set
+   of centre buttons. Both are covered: the veil comes down over any
+   state that is not playing, and a pause is undone at once.      */
+function vidVeil(on, wait){
+  clearTimeout(VID_VT); VID_VT = null;
+  var el = document.getElementById('vid-veil');
+  if(!el) return;
+  if(!on){ el.classList.add('off'); return; }
+  if(!wait){ el.classList.remove('off'); return; }
+  VID_VT = setTimeout(function(){ el.classList.remove('off'); }, wait);
+}
 
 function vidYouTubeList(){
   return (S.videos || []).map(function(v){
@@ -2290,7 +2304,10 @@ function renderVideos(){
         '</div>';
     }).join('') + '</div>';
 
-  body.innerHTML = '<div class="vid-hero">' + screen + vidOverlay(cur) + '</div>' + rail;
+  var guard = src.kind === 'yt'
+    ? '<div class="vid-veil" id="vid-veil"></div><div class="vid-shield"></div>' : '';
+  body.innerHTML = '<div class="vid-hero">' + screen + guard +
+                   vidOverlay(cur) + '</div>' + rail;
   vidDots();
   clearInterval(VID_TICK); VID_TICK = null;
   VIDP = null;
@@ -2349,9 +2366,20 @@ function vidMake(){
              at a hand-over, so the words are checked on a slow tick */
           clearInterval(VID_TICK);
           VID_TICK = setInterval(vidSync, 1500);
+          /* should the player never report itself playing, the film
+             is still better than a blank panel */
+          setTimeout(function(){ vidVeil(false); }, 4000);
         },
         onStateChange: function(e){
-          if(e.data === YT.PlayerState.PLAYING) vidSync();
+          var P = YT.PlayerState;
+          if(e.data === P.PLAYING){ vidSync(); vidVeil(false); }
+          else if(e.data === P.PAUSED){
+            /* nothing here is meant to be pausable */
+            try{ e.target.playVideo(); }catch(x){}
+            vidVeil(true, 450);
+          }
+          else if(e.data === P.BUFFERING) vidVeil(true, 700);
+          else vidVeil(true, 180);        /* ended, cued, unstarted */
         },
         onError: vidPlain
       }
@@ -2370,6 +2398,7 @@ function vidPlain(){
     '&rel=0&iv_load_policy=3&modestbranding=1&playsinline=1&disablekb=1&fs=0" ' +
     'title="Programme film" allow="autoplay; encrypted-media" ' +
     'referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+  setTimeout(function(){ vidVeil(false); }, 2200);
 }
 
 /* when the player moves on by itself, bring the words with it */
@@ -5211,7 +5240,14 @@ html[data-mode="edit"] .vt-ed:focus-visible{display:flex}
 .vid-screen video{position:absolute;inset:0;width:100%;height:100%;
   object-fit:cover;display:block}
 .vid-link{position:absolute;inset:0;display:block}
-.vid-scrim{position:absolute;inset:0;pointer-events:none;
+/* down over everything the player paints that is not the film */
+.vid-veil{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:1;
+  transition:opacity .55s ease;
+  background:linear-gradient(140deg,var(--logo-teal),var(--accent) 58%,var(--logo-blue))}
+.vid-veil.off{opacity:0}
+/* absorbs the pointer, so the player is never asked for controls */
+.vid-shield{position:absolute;inset:0;z-index:2;cursor:default}
+.vid-scrim{position:absolute;inset:0;pointer-events:none;z-index:2;
   background:linear-gradient(to top,rgba(6,13,10,.88) 0%,rgba(6,13,10,.45) 34%,
              rgba(6,13,10,.08) 62%,rgba(6,13,10,.34) 100%)}
 .vid-over{position:absolute;left:0;right:0;bottom:0;z-index:3;
