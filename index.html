@@ -1429,6 +1429,20 @@ html[data-mode="view"] .view-welcome{
   <!-- ── KPI SECTION ── -->
 
   <div class="nav-cards" id="nav-cards" data-pg="overview"></div>
+
+  <!-- ── FILM ── -->
+  <div class="sec" id="vid-sec" data-pg="overview" style="display:none">
+    <div class="sec-head">
+      <div class="sec-head-left">
+        <div class="sec-htitle">Film</div>
+        <div class="sec-hsub">Footage from the corridor</div>
+      </div>
+      <button class="btn-add" onclick="openVideo()">
+        <i class="ti ti-plus"></i>Add film
+      </button>
+    </div>
+    <div class="sec-body" id="vid-body"></div>
+  </div>
   <div data-pg="kpis" class="sec-label-row">
     <div>
       <div class="sec-label">Key Performance Indicators</div>
@@ -1603,7 +1617,7 @@ html[data-mode="view"] .view-welcome{
 'use strict';
 
 /* ─── STATE ─────────────────────────────────────────────── */
-var S = { kpis:[], outcomes:[], activities:[], risks:[], learning:[], periods:[] };
+var S = { kpis:[], outcomes:[], activities:[], risks:[], learning:[], periods:[], videos:[] };
 var Q = null;   /* selected quarter key */
 var _editId   = null;
 var _modalType = null;
@@ -1709,6 +1723,7 @@ function doSave(){
   else if(_modalType === 'outcome')  saveOutcome();
   else if(_modalType === 'activity') saveActivity();
   else if(_modalType === 'risk')     saveRisk();
+  else if(_modalType === 'video')    saveVideo();
 }
 
 /* ─── SWATCH HELPER ─────────────────────────────────────── */
@@ -2128,6 +2143,205 @@ function moreClose(){
 document.addEventListener('keydown', function(e){
   if(e.key === 'Escape') moreClose();
 });
+
+
+/* ═══ FILM ═══════════════════════════════════════
+   A link is read once into the pieces the page needs: what kind of
+   host it is, the embed to load when play is pressed, and a still to
+   show until then. Nothing is requested from the host before that. */
+var VID_CUR = null;
+
+function vidParse(url){
+  var u = String(url || '').trim();
+  if(!u) return null;
+  var m;
+
+  /* YouTube, in each of the shapes people paste */
+  m = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+  if(m) return {kind:'yt', id:m[1],
+    embed:'https://www.youtube-nocookie.com/embed/' + m[1] +
+          '?autoplay=1&rel=0&modestbranding=1&playsinline=1',
+    thumb:'https://i.ytimg.com/vi/' + m[1] + '/hqdefault.jpg',
+    open:'https://www.youtube.com/watch?v=' + m[1]};
+
+  m = u.match(/vimeo\.com\/(?:video\/)?(\d{6,})/);
+  if(m) return {kind:'vimeo', id:m[1],
+    embed:'https://player.vimeo.com/video/' + m[1] + '?autoplay=1',
+    thumb:'', open:'https://vimeo.com/' + m[1]};
+
+  m = u.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/);
+  if(m) return {kind:'drive', id:m[1],
+    embed:'https://drive.google.com/file/d/' + m[1] + '/preview',
+    thumb:'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w640',
+    open:'https://drive.google.com/file/d/' + m[1] + '/view'};
+
+  if(/\.(mp4|webm|ogv|ogg|mov|m4v)(\?|#|$)/i.test(u))
+    return {kind:'file', id:u, embed:u, thumb:'', open:u};
+
+  /* something else entirely: offer it as a link rather than guess */
+  return {kind:'link', id:u, embed:'', thumb:'', open:u};
+}
+
+function vidFace(v, src){
+  var still = src.thumb
+    ? '<img src="' + esc(src.thumb) + '" alt="" loading="lazy" ' +
+      'onerror="this.remove()">'
+    : '';
+  /* a film served with the dashboard is its own still: the browser
+     paints the first frame from the metadata alone */
+  if(!still && src.kind === 'file'){
+    still = '<video src="' + esc(src.embed) + '" preload="metadata" muted ' +
+            'playsinline tabindex="-1" aria-hidden="true" ' +
+            'style="position:absolute;inset:0;width:100%;height:100%;' +
+            'object-fit:cover;pointer-events:none"></video>';
+  }
+  return '<div class="vid-blank"></div>' + still +
+    '<div class="vid-play">' +
+      '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+      '<path d="M7 4.5v15l13-7.5z"/></svg></div>' +
+    '<div class="vid-cap"><h4>' + esc(v.title) + '</h4>' +
+    (v.note ? '<p>' + esc(v.note) + '</p>' : '') +
+    (v.date ? '<div class="vid-date">' + esc(fmtDate(new Date(v.date))) + '</div>' : '') +
+    '</div>';
+}
+/* Enter and Space on the still, the way a real button behaves */
+function vidKey(e, fn){
+  if(e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar'){
+    e.preventDefault();
+    fn();
+  }
+}
+
+function renderVideos(){
+  var sec = document.getElementById('vid-sec'),
+      body = document.getElementById('vid-body');
+  if(!sec || !body) return;
+  var list = S.videos || [];
+  var editing = document.documentElement.getAttribute('data-mode') === 'edit';
+
+  if(!list.length){
+    sec.style.display = editing ? '' : 'none';
+    body.innerHTML = '<div class="vid-empty">No film has been added yet.<br>' +
+      'Add a <code>Videos</code> sheet to the workbook \u2014 ' +
+      '<code>Title</code>, <code>Link</code>, <code>Description</code>, <code>Date</code>, ' +
+      'from row 4 \u2014 or use <strong>Add film</strong> above. ' +
+      'YouTube, Vimeo, Google Drive and .mp4 links all work.</div>';
+    return;
+  }
+  sec.style.display = '';
+  if(!VID_CUR || !list.some(function(v){ return v.id === VID_CUR; })) VID_CUR = list[0].id;
+  var cur = list.filter(function(v){ return v.id === VID_CUR; })[0];
+  var src = vidParse(cur.url) || {kind:'link', embed:'', thumb:'', open:cur.url};
+
+  var stage;
+  if(src.kind === 'link'){
+    var go = 'window.open(' + JSON.stringify(src.open).replace(/"/g, '&quot;') +
+             ', \'_blank\', \'noopener\')';
+    stage = '<div class="vid-stage"><div class="vid-face" role="button" tabindex="0" ' +
+      'onclick="' + go + '" onkeydown="vidKey(event, function(){' + go + '})">' +
+      vidFace(cur, src) + '</div></div>' +
+      '<a class="vid-out" href="' + esc(src.open) + '" target="_blank" rel="noopener">' +
+      'This link is not a player \u2014 open it in a new tab</a>';
+  } else {
+    stage = '<div class="vid-stage" id="vid-stage">' +
+      '<div class="vid-face" role="button" tabindex="0" onclick="vidPlay()" ' +
+      'onkeydown="vidKey(event, vidPlay)" ' +
+      'aria-label="Play ' + esc(cur.title) + '">' + vidFace(cur, src) + '</div></div>';
+  }
+
+  var rail = list.length < 2 ? '' :
+    '<div class="vid-rail">' + list.map(function(v){
+      var sv = vidParse(v.url) || {thumb:''};
+      return '<div class="vt' + (v.id === VID_CUR ? ' on' : '') + '">' +
+        '<button class="vt-btn" type="button" onclick="vidPick(\'' + v.id + '\')">' +
+        '<span class="vt-sh"><span class="vid-blank"></span>' +
+        (sv.thumb ? '<img src="' + esc(sv.thumb) + '" alt="" loading="lazy" onerror="this.remove()">' : '') +
+        '</span><span class="vt-t">' + esc(v.title) + '</span></button>' +
+        '<button class="vt-ed" type="button" title="Edit this film" ' +
+        'onclick="openVideo(\'' + v.id + '\')"><i class="ti ti-pencil"></i></button>' +
+        '</div>';
+    }).join('') + '</div>';
+
+  body.innerHTML = stage + rail;
+}
+
+function vidPick(id){
+  if(id === VID_CUR) return;
+  VID_CUR = id;
+  renderVideos();
+}
+
+/* only now does anything leave the page for the host */
+function vidPlay(){
+  var cur = (S.videos || []).filter(function(v){ return v.id === VID_CUR; })[0];
+  if(!cur) return;
+  var src = vidParse(cur.url);
+  var stage = document.getElementById('vid-stage');
+  if(!src || !stage || !src.embed) return;
+  if(src.kind === 'file'){
+    stage.innerHTML = '<video src="' + esc(src.embed) + '" controls autoplay ' +
+      'playsinline preload="metadata"></video>';
+  } else {
+    stage.innerHTML = '<iframe src="' + esc(src.embed) + '" title="' + esc(cur.title) +
+      '" allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen" ' +
+      'allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+  }
+}
+
+/* ── adding a film from the dashboard ── */
+function openVideo(id){
+  var item = id ? (S.videos || []).filter(function(v){ return v.id === id; })[0] : {};
+  item = item || {};
+  var d = item.date ? new Date(item.date) : null;
+  var iso = d && !isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : '';
+  var html =
+    '<div class="f-row"><label>Title</label>' +
+    '<input id="f-vtitle" value="' + esc(item.title || '') +
+    '" placeholder="e.g. Boiler retrofit at Hetauda"></div>' +
+    '<div class="f-row"><label>Link</label>' +
+    '<input id="f-vurl" value="' + esc(item.url || '') +
+    '" placeholder="YouTube, Vimeo, Google Drive or an .mp4 address"></div>' +
+    '<div class="f-row"><label>Description <span style="text-transform:none;font-weight:400;color:var(--ink4)">(optional)</span></label>' +
+    '<textarea id="f-vnote" placeholder="One line on what the film shows">' +
+    esc(item.note || '') + '</textarea></div>' +
+    '<div class="f-row"><label>Date <span style="text-transform:none;font-weight:400;color:var(--ink4)">(optional)</span></label>' +
+    '<input id="f-vdate" type="date" value="' + iso + '"></div>' +
+    (id ? '<div class="f-row"><button class="btn-del" onclick="deleteVideo(\'' + id +
+          '\')"><i class="ti ti-trash"></i>Remove this film</button></div>' : '');
+  openModal(id ? 'Edit film' : 'Add film', html, 'video', id);
+}
+
+function saveVideo(){
+  var url = (document.getElementById('f-vurl').value || '').trim();
+  if(!url){ alert('Please paste a link to the film.'); return; }
+  var dv = (document.getElementById('f-vdate').value || '').trim();
+  var item = {
+    id:    _editId || uid(),
+    title: (document.getElementById('f-vtitle').value || '').trim() || 'Untitled film',
+    url:   url,
+    note:  (document.getElementById('f-vnote').value || '').trim(),
+    date:  dv ? new Date(dv + 'T00:00:00') : null
+  };
+  if(!S.videos) S.videos = [];
+  if(_editId){
+    var i = S.videos.findIndex(function(v){ return v.id === _editId; });
+    if(i > -1) S.videos[i] = item;
+  } else {
+    S.videos.push(item);
+    VID_CUR = item.id;
+  }
+  closeModal();
+  renderVideos();
+  autoSave();
+}
+
+function deleteVideo(id){
+  S.videos = (S.videos || []).filter(function(v){ return v.id !== id; });
+  if(VID_CUR === id) VID_CUR = null;
+  closeModal();
+  renderVideos();
+  autoSave();
+}
 
 /* ═══ ROUTER ══════════════════════════════════
    Everything is rendered once; the route decides what is on
@@ -3479,6 +3693,7 @@ function renderAll(){
   if(typeof tagMotifs === 'function'){ tagMotifs(); heroPower(); }
   staggerFlow();
   renderNavCards();
+  renderVideos();
   navCounts();
   applyRoute();
   var chip = document.getElementById('period-chip');
@@ -3579,6 +3794,7 @@ function saveAll(){
       risks:      S.risks,
       learning:   S.learning,
       periods:    S.periods,
+      videos:     S.videos,
       q:          Q,
       learn:      learn,
       period:     period ? period.textContent.trim() : '',
@@ -3606,6 +3822,7 @@ function loadAll(){
     if(data.activities) S.activities = data.activities;
     if(data.risks)      S.risks      = data.risks;
     if(data.learning)   S.learning   = data.learning;
+    if(data.videos)     S.videos     = data.videos;
     if(data.periods){
       S.periods = data.periods.map(function(p){
         return {q:p.q, label:p.label, status:p.status,
@@ -3857,7 +4074,8 @@ function applyWorkbook(buffer, isAuto){
       }
 
       var rawK = rowsOf('KPIs'), rawO = rowsOf('Outcomes'),
-          rawA = rowsOf('Activities'), rawR = rowsOf('Risks'), rawL = rowsOf('Learning');
+          rawA = rowsOf('Activities'), rawR = rowsOf('Risks'), rawL = rowsOf('Learning'),
+          rawV = rowsOf('Videos');
 
       /* ── pass 1: read rows, learn how far the data runs ── */
       var kDefs = [], oDefs = [], aDefs = [], rDefs = [], lDefs = [];
@@ -3926,6 +4144,20 @@ function applyWorkbook(buffer, isAuto){
         }
       }
 
+      /* ── Videos: Title | Link | Description | Date, from row 4 ──
+         A plain list, not quarter-scoped: a film about the programme
+         does not stop being worth watching in the next period. */
+      var vDefs = [];
+      if(rawV){
+        for(var i=3;i<rawV.length;i++){
+          var r = rawV[i] || [];
+          var link = str(r[1]);
+          if(!link) continue;
+          vDefs.push({id: uid(), title: str(r[0]) || 'Untitled film',
+                      url: link, note: str(r[2]), date: date(r[3])});
+        }
+      }
+
       /* Report through the Current quarter even before its figures are typed,
          so it opens showing the position carried forward. */
       var curIdx = -1;
@@ -3936,6 +4168,9 @@ function applyWorkbook(buffer, isAuto){
 
       /* ── pass 2: expand into one row per quarter ── */
       S.kpis = []; S.outcomes = []; S.activities = []; S.risks = []; S.learning = [];
+      /* only a workbook that actually carries a Videos sheet replaces the
+         films; otherwise a refresh would wipe anything added here */
+      if(rawV) S.videos = vDefs;
 
       span.forEach(function(qk, n){
         kDefs.forEach(function(d){
@@ -4721,6 +4956,109 @@ main[data-route="overview"] .route-head{display:none}
   .tb-t svg{width:21px;height:21px}
 }
 @media print{.tabbar,.sheet-ov{display:none !important}}
+
+/* ══ OPENING ═════════════════════════════════════ */
+.splash{position:fixed;inset:0;z-index:700;display:none;
+  flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  background:var(--surface);cursor:pointer;
+  transition:opacity .55s ease}
+.splash.on{display:flex}
+.splash.out{opacity:0;pointer-events:none}
+.sp-cv{display:block;width:min(330px,74vw);height:auto;aspect-ratio:330/258}
+.sp-txt{text-align:center;opacity:0;transform:translateY(9px);
+  transition:opacity .75s ease .15s,transform .75s cubic-bezier(.2,.7,.3,1) .15s}
+.splash.said .sp-txt{opacity:1;transform:none}
+.sp-name{font-family:var(--display);font-size:27px;font-weight:700;
+  letter-spacing:.14em;color:var(--accent);margin-bottom:7px}
+.sp-sub{font-family:var(--body);font-size:14px;color:var(--ink3);
+  letter-spacing:.02em;padding:0 20px;line-height:1.5}
+.sp-skip{position:absolute;bottom:max(26px, env(safe-area-inset-bottom, 0px));
+  font-family:var(--body);font-size:12.5px;color:var(--ink4);
+  letter-spacing:.06em;opacity:0;transition:opacity .4s ease .9s}
+.splash.said .sp-skip{opacity:.8}
+/* replaying from the topbar mark */
+.tb-logo{cursor:pointer}
+@media(prefers-reduced-motion:reduce){
+  .splash{display:none !important}
+}
+@media print{.splash{display:none !important}}
+
+/* ══ FILM ═══════════════════════════════════════
+   Nothing is fetched from a video host until play is pressed: until
+   then each film is a still and a button, so the dashboard stays
+   fast and sets no third-party cookies on people who never watch. */
+.vid-stage{position:relative;width:100%;aspect-ratio:16/9;border-radius:var(--r);
+  overflow:hidden;background:#0d1411;box-shadow:var(--sh)}
+.vid-stage iframe,.vid-stage video{position:absolute;inset:0;width:100%;height:100%;
+  border:0;display:block;background:#000}
+.vid-face{position:absolute;inset:0;cursor:pointer;border:0;padding:0;
+  width:100%;height:100%;display:block;background:#11201a;overflow:hidden}
+.vid-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
+  transition:transform .5s cubic-bezier(.2,.7,.3,1),opacity .3s ease}
+.vid-face:hover img{transform:scale(1.035)}
+.vid-face::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(to top,rgba(8,16,12,.78),rgba(8,16,12,.12) 52%,rgba(8,16,12,.3))}
+.vid-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:72px;height:72px;border-radius:50%;z-index:2;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.93);color:var(--accent);
+  box-shadow:0 6px 26px rgba(0,0,0,.4);
+  transition:transform .22s cubic-bezier(.2,.7,.3,1),background .2s ease}
+.vid-face:hover .vid-play{transform:translate(-50%,-50%) scale(1.09);background:#fff}
+.vid-play svg{width:28px;height:28px;margin-left:4px;display:block}
+.vid-cap{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:18px 20px 17px;
+  text-align:left;pointer-events:none}
+.vid-cap h4{font-family:var(--head);font-size:21.5px;font-weight:700;color:#fff;
+  margin:0 0 5px;line-height:1.25;text-shadow:0 1px 10px rgba(0,0,0,.45)}
+.vid-cap p{font-family:var(--body);font-size:14px;color:rgba(255,255,255,.86);
+  margin:0;line-height:1.5;max-width:60ch;text-shadow:0 1px 8px rgba(0,0,0,.45)}
+.vid-date{font-family:var(--body);font-size:12.5px;color:rgba(255,255,255,.7);
+  margin-top:6px}
+/* the stand-in when a host's still cannot be reached */
+.vid-blank{position:absolute;inset:0;
+  background:linear-gradient(140deg,var(--logo-teal),var(--accent) 58%,var(--logo-blue))}
+
+.vid-rail{display:flex;gap:11px;overflow-x:auto;margin-top:14px;padding-bottom:5px;
+  scrollbar-width:none;-ms-overflow-style:none}
+.vid-rail::-webkit-scrollbar{display:none}
+.vt{position:relative;flex:none;width:168px}
+.vt-btn{display:block;width:100%;cursor:pointer;border:0;padding:0;
+  background:none;text-align:left;-webkit-tap-highlight-color:transparent}
+.vt-sh{display:block;position:relative;width:100%;aspect-ratio:16/9;
+  border-radius:9px;overflow:hidden;background:#11201a;
+  box-shadow:0 0 0 1px var(--border2);transition:box-shadow .18s ease}
+.vid-blank{border-radius:inherit}
+.vt.on .vt-sh{box-shadow:0 0 0 2.5px var(--accent)}
+.vt:hover .vt-sh{box-shadow:0 0 0 2px var(--accent2)}
+.vt-sh img{width:100%;height:100%;object-fit:cover;display:block}
+.vt-t{font-family:var(--body);font-size:13px;color:var(--ink2);line-height:1.4;
+  margin-top:7px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden}
+.vt.on .vt-t{color:var(--accent);font-weight:600}
+.vt-ed{position:absolute;top:5px;right:5px;z-index:3;width:25px;height:25px;
+  border-radius:6px;display:none;align-items:center;justify-content:center;
+  background:var(--card);border:1px solid var(--border2);color:var(--ink3);
+  cursor:pointer;padding:0}
+.vt-ed:hover{color:var(--accent);border-color:var(--accent)}
+html[data-mode="edit"] .vt:hover .vt-ed,
+html[data-mode="edit"] .vt-ed:focus-visible{display:flex}
+.vt-ed i{font-size:13px}
+.vid-empty{text-align:center;padding:34px 18px;font-family:var(--body);
+  font-size:15px;color:var(--ink3);line-height:1.6}
+.vid-empty code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:13.5px;background:var(--surface);padding:2px 6px;border-radius:4px}
+.vid-out{display:inline-flex;align-items:center;gap:6px;margin-top:11px;
+  font-family:var(--body);font-size:13.5px;color:var(--accent);text-decoration:none}
+.vid-out:hover{text-decoration:underline}
+@media(max-width:560px){
+  .vid-cap{padding:13px 14px 12px}
+  .vid-cap h4{font-size:17px}
+  .vid-cap p{display:none}
+  .vid-play{width:58px;height:58px}
+  .vid-play svg{width:23px;height:23px}
+  .vt{width:140px}
+}
+@media print{.vid-sec,#vid-sec{display:none !important}}
 </style>
 <script>
 /* ═══ EXPAND A CARD OVER THE WHOLE WINDOW ═══════════════════
@@ -5024,6 +5362,180 @@ function installCheck(){
     </div>
   </div>
 
+
+  <!-- ── OPENING: THE MARK ASSEMBLES ── -->
+  <div class="splash" id="splash" aria-hidden="true">
+    <canvas class="sp-cv" id="sp-cv"></canvas>
+    <div class="sp-txt" id="sp-txt">
+      <div class="sp-name">POWER-GIF</div>
+      <div class="sp-sub">Monitoring, Evaluation, Accountability &amp; Learning</div>
+    </div>
+    <div class="sp-skip" id="sp-skip">tap to skip</div>
+  </div>
+
+<script>
+/* ═══ THE MARK, ASSEMBLED FROM ITS OWN PIXELS ════════════
+   The logo is drawn once to a small offscreen canvas and read back.
+   Every pixel that is not background becomes a particle holding that
+   pixel's own colour, so what lands is the real mark rather than a
+   drawing of it. They start scattered on a ring outside the frame
+   and ease home, the centre first, which is what reads as
+   assembling rather than sliding.                               */
+(function(){
+  var SESSION_KEY = 'pgif-opened';
+
+  function reduced(){
+    try{ return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+    catch(e){ return false; }
+  }
+
+  function build(cv, img, done){
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var W = cv.clientWidth || 330, H = Math.round(W * 258 / 330);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    var ctx = cv.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    /* read the mark at low resolution: one particle per sampled pixel */
+    var SW = 168, SH = Math.max(1, Math.round(SW * img.height / img.width));
+    var off = document.createElement('canvas');
+    off.width = SW; off.height = SH;
+    var octx = off.getContext('2d', {willReadFrequently:true});
+    octx.drawImage(img, 0, 0, SW, SH);
+    var data;
+    try{ data = octx.getImageData(0, 0, SW, SH).data; }
+    catch(e){ done(); return; }          /* tainted canvas: just skip */
+
+    var cell = W / SW;
+    var ox = 0, oy = (H - SH * cell) / 2;
+    var cx = W / 2, cy = H / 2;
+    var P = [], i, x, y, k, r, g, b, a;
+
+    for(y = 0; y < SH; y++){
+      for(x = 0; x < SW; x++){
+        k = (y * SW + x) * 4;
+        r = data[k]; g = data[k+1]; b = data[k+2]; a = data[k+3];
+        if(a < 40) continue;
+        if(r > 238 && g > 238 && b > 238) continue;   /* the white ground */
+        var tx = ox + x * cell, ty = oy + y * cell;
+        var ang = Math.random() * Math.PI * 2;
+        var rad = Math.max(W, H) * (0.75 + Math.random() * 0.9);
+        /* the middle of the mark lands first */
+        var d = Math.sqrt((tx-cx)*(tx-cx) + (ty-cy)*(ty-cy)) / (Math.max(W,H) * 0.5);
+        P.push({
+          tx: tx, ty: ty,
+          sx: cx + Math.cos(ang) * rad, sy: cy + Math.sin(ang) * rad,
+          c: 'rgb(' + r + ',' + g + ',' + b + ')',
+          d: Math.min(0.55, d * 0.42 + Math.random() * 0.16),
+          sp: 0.72 + Math.random() * 0.28
+        });
+      }
+    }
+    if(!P.length){ done(); return; }
+
+    var DUR = 1750, t0 = null, size = Math.max(1.1, cell * 1.05);
+    function ease(u){ u = u < 0 ? 0 : (u > 1 ? 1 : u); return 1 - Math.pow(1 - u, 4); }
+
+    /* The mark is drawn for a white ground: its dark silhouette and
+       wordmark all but vanish on a dark one. So on the dark theme a
+       pale plate gathers underneath as the particles arrive, the same
+       tile the mark sits on in the top bar. */
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    function plate(u){
+      if(!dark || u <= 0) return;
+      var pad = cell * 2, r = 14;
+      var x0 = ox + pad, y0 = oy + pad;
+      var w = SW * cell - pad * 2, h = SH * cell - pad * 2;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, u) * 0.95;
+      ctx.fillStyle = '#f7f5f0';
+      ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(x0, y0, w, h, r);
+      else ctx.rect(x0, y0, w, h);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function frame(ts){
+      if(t0 === null) t0 = ts;
+      var t = (ts - t0) / DUR;
+      ctx.clearRect(0, 0, W, H);
+      plate((t - 0.12) / 0.6);
+      var moving = false;
+      for(i = 0; i < P.length; i++){
+        var p = P[i];
+        var u = ease((t - p.d) / (p.sp * (1 - p.d || 1)));
+        if(u < 1) moving = true;
+        var px = p.sx + (p.tx - p.sx) * u;
+        var py = p.sy + (p.ty - p.sy) * u;
+        ctx.globalAlpha = u < 0.06 ? u / 0.06 : 1;
+        ctx.fillStyle = p.c;
+        ctx.fillRect(px, py, size, size);
+      }
+      ctx.globalAlpha = 1;
+      if(moving || t < 1) requestAnimationFrame(frame);
+      else done();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function run(force){
+    if(reduced()) return;
+    var sp = document.getElementById('splash');
+    var cv = document.getElementById('sp-cv');
+    var src = document.querySelector('.tb-logo');
+    if(!sp || !cv || !src) return;
+    if(!force){
+      try{ if(sessionStorage.getItem(SESSION_KEY)) return; }catch(e){}
+    }
+    try{ sessionStorage.setItem(SESSION_KEY, '1'); }catch(e){}
+
+    sp.classList.add('on');
+    sp.classList.remove('out', 'said');
+    document.documentElement.style.overflow = 'hidden';
+
+    var closed = false;
+    function close(){
+      if(closed) return;
+      closed = true;
+      sp.classList.add('out');
+      setTimeout(function(){
+        sp.classList.remove('on', 'out', 'said');
+        document.documentElement.style.overflow = '';
+      }, 600);
+    }
+    sp.onclick = close;
+    document.addEventListener('keydown', function esc(e){
+      if(e.key === 'Escape'){ close(); document.removeEventListener('keydown', esc); }
+    });
+
+    var img = new Image();
+    img.onload = function(){
+      build(cv, img, function(){
+        sp.classList.add('said');
+        setTimeout(close, 1500);
+      });
+    };
+    img.onerror = function(){ close(); };
+    img.src = src.src;
+
+    /* never leave anyone stranded behind it */
+    setTimeout(close, 6000);
+  }
+
+  function arm(){
+    var logo = document.querySelector('.tb-logo');
+    if(logo){
+      logo.title = 'Replay the opening';
+      logo.addEventListener('click', function(){ run(true); });
+    }
+    run(false);
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arm);
+  else arm();
+  window.playOpening = function(){ run(true); };
+})();
+</script>
 <div id="data-toast"></div>
 <div id="save-toast">✓ Saved</div>
 </body>
