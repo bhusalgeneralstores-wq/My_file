@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="white">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -538,18 +538,20 @@ button,input,select,textarea{font-family:inherit}
   --blue-lt:#c4d2e4;
 }
 [data-theme="dark"]{
-  --bg:#0c0c09;
-  --surface:#141410;
-  --card:#1c1c18;
-  --ink:#eeeae0;
-  --ink2:#c0bcb0;
-  --ink3:#807c74;
-  --ink4:#504c48;
-  --border:rgba(255,255,255,0.07);
-  --border2:rgba(255,255,255,0.12);
-  --accent:#5bd68d;
-  --accent2:#7ce4a6;
-  --accent-lt:#071a0c;
+  --bg:#06090b;
+  --surface:#0b1013;
+  --card:#101619;
+  --ink:#eaf2f0;
+  --ink2:#a9bcbb;
+  --ink3:#6e8585;
+  --ink4:#44585a;
+  --border:rgba(126,230,180,0.09);
+  --border2:rgba(126,230,180,0.17);
+  --accent:#34e59a;
+  --accent2:#6cffc0;
+  --accent-lt:#07201a;
+  --glow:0 0 22px rgba(52,229,154,.45);
+  --glow-soft:0 0 14px rgba(52,229,154,.22);
   --amber:#f0b840;
   --amber2:#e8a020;
   --amber-lt:#160e00;
@@ -1396,6 +1398,20 @@ html[data-mode="view"] .view-welcome{
 
   <!-- ── QUARTER SUMMARY TILES ── -->
   <div data-pg="overview" class="tiles" id="tiles"></div>
+  <p data-pg="overview" class="beat" id="beat-1"></p>
+
+  <!-- ── THE CORRIDOR ITSELF ── -->
+  <div data-pg="overview" class="chart-card cor-card" id="corridor-card" style="display:none">
+    <div class="cor-head">
+      <div>
+        <div class="chart-h">Birgunj–Simara Industrial Corridor</div>
+        <div class="chart-sub">Every industry in the programme's reach, lit as it is surveyed</div>
+      </div>
+      <div class="cor-read" id="cor-read"></div>
+    </div>
+    <div id="corridor"></div>
+  </div>
+  <p data-pg="overview" class="beat" id="beat-2"></p>
 
   <!-- ── SINGLE-QUARTER CHARTS ── -->
   <div data-pg="kpis activities" class="chart-grid">
@@ -1425,6 +1441,7 @@ html[data-mode="view"] .view-welcome{
     <svg class="chart-svg" id="trend-svg" viewBox="0 0 720 210" preserveAspectRatio="xMidYMid meet" role="img"></svg>
     <div class="keys" id="trend-keys"></div>
   </div>
+  <p data-pg="overview" class="beat" id="beat-3"></p>
 
   <!-- ── KPI SECTION ── -->
 
@@ -1658,9 +1675,10 @@ function setTheme(t, btn){
 }
 (function initTheme(){
   try{
-    var saved = localStorage.getItem('pgif-theme') || 'white';
+    var saved = localStorage.getItem('pgif-theme') || 'dark';
     document.documentElement.setAttribute('data-theme', saved);
-    var idx = {white:0, grey:1, dark:2}[saved] || 0;
+    var idx = {white:0, grey:1, dark:2}[saved];
+    if(idx === undefined) idx = 2;
     setTimeout(function(){
       var btns = document.querySelectorAll('.th-btn');
       btns.forEach(function(b){ b.classList.remove('on'); });
@@ -2184,6 +2202,15 @@ function moFill(el, delay){
   }catch(e){}
 }
 
+/* a dial sweeps open from nothing to its reading */
+function moRing(el, delay){
+  var c = el.getAttribute('data-c'), off = el.getAttribute('data-off');
+  if(!c || !el.animate) return;
+  try{ el.animate([{strokeDashoffset:c},{strokeDashoffset:off}],
+    {duration:1250, delay:delay||0, easing:'cubic-bezier(.19,1,.3,1)', fill:'backwards'});
+  }catch(e){}
+}
+
 /* a column grows up off the baseline */
 function moRise(el, delay){
   if(!el.animate) return;
@@ -2204,7 +2231,7 @@ function moWatch(){
     });
   }, {rootMargin:'0px 0px -8% 0px', threshold:0.04});
   if(!MO_IO){ moRevealAll(); return; }
-  var all = document.querySelectorAll('.tile,.nc,.chart-card,.sec');
+  var all = document.querySelectorAll('.cmd-hero,.cmd-gz,.beat,.tile,.nc,.chart-card,.sec');
   for(var i = 0; i < all.length; i++){
     var el = all[i];
     if(el.offsetParent === null || !moNew(el)) continue;
@@ -2245,7 +2272,7 @@ window.addEventListener('beforeprint', moRevealAll);
 /* the figures, bars and columns inside one part of the page */
 function moPlay(root){
   if(!MO_ON) return;
-  var n = root.querySelectorAll('.tile-val,.mfig,.nc-v,.vlab');
+  var n = root.querySelectorAll('.tile-val,.mfig,.nc-v,.vlab,.cmd-v,.gz-v');
   for(var i = 0; i < n.length; i++){
     if(n[i].offsetParent === null && !n[i].ownerSVGElement) continue;
     if(moNew(n[i])) moCount(n[i], (i % 8) * 55);
@@ -2254,6 +2281,8 @@ function moPlay(root){
   for(var k = 0; k < f.length; k++) if(moNew(f[k])) moFill(f[k], (k % 10) * 50);
   var c = root.querySelectorAll('.colbar');
   for(var j = 0; j < c.length; j++) if(moNew(c[j])) moRise(c[j], (j % 12) * 60);
+  var g = root.querySelectorAll('.ring-fg');
+  for(var q = 0; q < g.length; q++) if(moNew(g[q])) moRing(g[q], q * 140);
 }
 
 /* Nothing animates while the opening is still over the page: the
@@ -2402,10 +2431,40 @@ window.addEventListener('hashchange', function(){
   applyRoute();
 });
 
+/* ─── THE COMMAND PANEL ────────────────────
+   One figure carries the programme, large enough to read from
+   across a room, with the rest of the headline around it. The
+   rings are drawn full and swept open by the motion layer.  */
+function ring(p, size, w, cls){
+  var r = (size - w) / 2, c = 2 * Math.PI * r, mid = size / 2;
+  var off = c * (1 - Math.max(0, Math.min(100, p)) / 100);
+  return '<svg class="ring '+(cls||'')+'" viewBox="0 0 '+size+' '+size+'" '+
+         'width="'+size+'" height="'+size+'" aria-hidden="true">'+
+    '<circle class="ring-bk" cx="'+mid+'" cy="'+mid+'" r="'+r.toFixed(1)+'" '+
+      'fill="none" stroke-width="'+w+'"/>'+
+    '<circle class="ring-fg" cx="'+mid+'" cy="'+mid+'" r="'+r.toFixed(1)+'" '+
+      'fill="none" stroke-width="'+w+'" stroke-linecap="round" '+
+      'stroke="'+progColor(p)+'" '+
+      'stroke-dasharray="'+c.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'" '+
+      'data-c="'+c.toFixed(1)+'" data-off="'+off.toFixed(1)+'"/>'+
+  '</svg>';
+}
+
+function gauge(p, big, small, label, tip){
+  return '<div class="gz"'+(tip ? ' data-tip="'+esc(tip)+'"' : '')+'>'+
+    '<div class="gz-dial">'+ring(p, 108, 9)+
+      '<div class="gz-in"><div class="gz-v">'+big+'</div>'+
+      (small ? '<div class="gz-s">'+esc(small)+'</div>' : '')+'</div>'+
+    '</div>'+
+    '<div class="gz-k">'+esc(label)+'</div>'+
+  '</div>';
+}
+
 function renderTiles(){
   var el = document.getElementById('tiles');
   if(!el) return;
-  var acts = inQ(S.activities), outs = inQ(S.outcomes), risks = inQ(S.risks);
+  var acts = inQ(S.activities), outs = inQ(S.outcomes),
+      risks = inQ(S.risks), kpis = inQ(S.kpis);
   if(!acts.length && !outs.length && !risks.length){ el.innerHTML = ''; return; }
 
   var done = acts.filter(function(a){ return a.status === 'Completed'; }).length;
@@ -2414,6 +2473,8 @@ function renderTiles(){
   var open = risks.filter(function(r){ return r.status !== 'Resolved'; });
   var high = open.filter(function(r){ return r.level === 'High'; }).length;
   var overdue = acts.filter(isOverdue).length;
+  var kMean = kpis.length
+    ? Math.round(kpis.reduce(function(t,k){ return t + pct(k.value, k.target); }, 0) / kpis.length) : 0;
 
   /* delta on mean progress vs the previous quarter */
   var pq = qPrev(), dHtml = '';
@@ -2430,21 +2491,193 @@ function renderTiles(){
   }
   if(acts.length) dHtml += paceGap(mean);
 
-  function tile(lbl, val, unit, sub){
-    return '<div class="tile"><div class="tile-lbl">'+lbl+'</div>'+
-      '<div class="tile-val">'+val+(unit?'<span class="tu">'+unit+'</span>':'')+'</div>'+
-      (sub||'')+'</div>';
-  }
+  var per = isAll() ? null : qCur();
+  var when = isAll() ? 'All quarters, cumulative' : ((per && (per.label || per.q)) || '');
+
   el.innerHTML =
-    tile('Mean activity progress', mean, '%', dHtml) +
-    tile('Activities completed', done, '/ '+acts.length,
-      overdue ? '<div class="tile-sub d-down"><i class="ti ti-alert-triangle"></i>'+overdue+
-                ' past target date</div>'
-              : '<div class="tile-sub d-up"><i class="ti ti-circle-check"></i>All on schedule</div>') +
-    tile('Outcomes on track', onTrack, '/ '+outs.length) +
-    tile('Open risks', open.length, high ? '· '+high+' high' : '',
-      high ? '<div class="tile-sub d-down"><i class="ti ti-alert-triangle"></i>Needs attention</div>'
-           : '<div class="tile-sub d-flat"><i class="ti ti-shield-check"></i>No high risks</div>');
+    '<div class="cmd">' +
+      '<div class="cmd-hero">' +
+        '<div class="cmd-dial">' + ring(mean, 230, 15, 'ring-big') +
+          '<div class="cmd-in">' +
+            '<div class="cmd-v">' + mean + '<span class="cmd-u">%</span></div>' +
+            '<div class="cmd-k">delivered</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="cmd-meta">' +
+          '<div class="cmd-ttl">Programme delivery</div>' +
+          '<div class="cmd-when">' + esc(when) + '</div>' +
+          dHtml +
+          (overdue
+            ? '<div class="tile-sub d-down"><i class="ti ti-alert-triangle"></i>' + overdue +
+              ' past target date</div>'
+            : '<div class="tile-sub d-up"><i class="ti ti-circle-check"></i>All on schedule</div>') +
+          (open.length
+            ? '<div class="cmd-risk' + (high ? ' hot' : '') + '">' +
+              '<i class="ti ti-alert-triangle"></i>' + open.length + ' open risk' +
+              (open.length === 1 ? '' : 's') + (high ? ' \u00b7 ' + high + ' high' : '') + '</div>'
+            : '<div class="cmd-risk ok"><i class="ti ti-shield-check"></i>No open risks</div>') +
+        '</div>' +
+      '</div>' +
+      '<div class="cmd-gz">' +
+        gauge(acts.length ? Math.round(done/acts.length*100) : 0,
+              done, 'of ' + acts.length, 'Activities completed',
+              'Activities completed|' + done + ' of ' + acts.length) +
+        gauge(outs.length ? Math.round(onTrack/outs.length*100) : 0,
+              onTrack, 'of ' + outs.length, 'Outcomes on track',
+              'Outcomes on track|' + onTrack + ' of ' + outs.length) +
+        gauge(kMean, kMean + '<span class="gz-u">%</span>', 'mean',
+              'KPI achievement', 'KPI achievement|mean of ' + kpis.length + ' indicators') +
+      '</div>' +
+    '</div>';
+}
+
+/* ─── THE STORY ───────────────────────────
+   Three short passages between the panels, each written from the
+   figures themselves rather than typed in, so they stay true as
+   the workbook changes. Anything that cannot be said from the
+   data is left out rather than guessed at.                   */
+function kpiLike(re){
+  var ks = inQ(S.kpis);
+  for(var i = 0; i < ks.length; i++) if(re.test(ks[i].label || '')) return ks[i];
+  return null;
+}
+function beat(id, lead, rest){
+  var el = document.getElementById(id);
+  if(!el) return;
+  if(!lead){ el.innerHTML = ''; el.style.display = 'none'; return; }
+  el.style.display = '';
+  el.innerHTML = '<b>' + lead + '</b>' + (rest ? ' <span class="beat-d">' + rest + '</span>' : '');
+}
+
+function renderStory(){
+  var acts = inQ(S.activities), outs = inQ(S.outcomes);
+
+  /* 1 · where delivery stands */
+  if(acts.length){
+    var mean = Math.round(acts.reduce(function(t,a){ return t+(a.pct||0); },0)/acts.length);
+    var done = acts.filter(function(a){ return a.status === 'Completed'; }).length;
+    var pc = pace();
+    var tail = done
+      ? done + ' of them ' + (done === 1 ? 'is' : 'are') + ' complete.'
+      : 'None has been reported complete yet.';
+    if(pc){
+      var gap = mean - pc.pct;
+      tail += gap >= 0
+        ? ' That is ' + (gap === 0 ? 'exactly on' : gap + ' points ahead of') + ' the pace the calendar expects.'
+        : ' The calendar expects ' + pc.pct + '% by now, so delivery is ' + Math.abs(gap) + ' points behind.';
+    }
+    beat('beat-1', acts.length + ' activities are being tracked this period, at ' +
+         mean + '% mean completion.', tail);
+  } else beat('beat-1', null);
+
+  /* 2 · how far along the corridor the work has reached */
+  var kInd = corridorKpi(), kAss = kpiLike(/assessment/i), kTr = kpiLike(/training/i);
+  if(kInd && kInd.target > 0){
+    var rest = '';
+    if(kAss && kAss.value > 0)
+      rest += 'Of those, ' + numFmt(kAss.value) + ' have gone on to a detailed energy assessment. ';
+    if(kTr && kTr.value > 0)
+      rest += numFmt(kTr.value) + ' people have been trained so far.';
+    beat('beat-2', numFmt(kInd.value) + ' of ' + numFmt(kInd.target) +
+         ' industries along the corridor have been surveyed.', rest.trim());
+  } else beat('beat-2', null);
+
+  /* 3 · the direction of travel */
+  var w = qWithData();
+  if(w.length > 1){
+    var first = w[0], last = w[w.length - 1];
+    function meanOf(qk){
+      var r = S.activities.filter(function(a){ return a.q === qk; });
+      return r.length ? Math.round(r.reduce(function(t,a){ return t+(a.pct||0); },0)/r.length) : 0;
+    }
+    var a0 = meanOf(first.q), a1 = meanOf(last.q);
+    var ot = outs.filter(function(o){ return o.status === 'On Track'; }).length;
+    beat('beat-3', 'Delivery has moved from ' + a0 + '% in ' + esc(first.q) +
+         ' to ' + a1 + '% in ' + esc(last.q) + '.',
+         outs.length ? (ot + ' of ' + outs.length + ' outcome indicators ' +
+           (ot === 1 ? 'is' : 'are') + ' on track.') : '');
+  } else beat('beat-3', null);
+}
+
+/* ─── THE CORRIDOR ─────────────────────────
+   A schematic of the corridor, not a survey map: Birgunj at one
+   end, Simara at the other, and one marker for each industry in
+   the programme's target. A marker lights when its industry has
+   been surveyed, so the panel fills as the work does.       */
+function corridorKpi(){
+  var ks = inQ(S.kpis), hit = null;
+  for(var i = 0; i < ks.length; i++){
+    if(/industr/i.test(ks[i].label || '')){ hit = ks[i]; break; }
+  }
+  return hit;
+}
+
+function renderCorridor(){
+  var card = document.getElementById('corridor-card'),
+      el   = document.getElementById('corridor'),
+      read = document.getElementById('cor-read');
+  if(!card || !el) return;
+  var k = corridorKpi();
+  if(!k || !(k.target > 0)){ card.style.display = 'none'; return; }
+
+  var total = Math.min(260, Math.max(1, Math.round(k.target)));
+  var lit   = Math.max(0, Math.min(total, Math.round(k.value)));
+  var share = Math.round(lit / total * 100);
+
+  var W = 1000, H = 290, x0 = 96, x1 = 904, span = x1 - x0;
+  var rows = total > 80 ? 3 : (total > 36 ? 2 : 1);
+  var per  = Math.ceil(total / rows);
+  var gapX = span / Math.max(1, per - 1);
+  var topY = 150, gapY = 46;
+
+  var out = '<svg class="cor-svg" viewBox="0 0 ' + W + ' ' + H + '" ' +
+    'preserveAspectRatio="xMidYMid meet" role="img" aria-label="' +
+    esc(lit + ' of ' + total + ' industries surveyed along the Birgunj to Simara corridor') + '">';
+
+  /* the line the corridor runs on */
+  out += '<line class="cor-rail" x1="' + x0 + '" y1="78" x2="' + x1 + '" y2="78"/>';
+  out += '<line class="cor-live" x1="' + x0 + '" y1="78" x2="' + x1 + '" y2="78"/>';
+  out += '<line class="cor-flow" x1="' + x0 + '" y1="78" x2="' + x1 + '" y2="78"/>';
+
+  /* pylons along it */
+  for(var t = 0; t <= 6; t++){
+    var px = x0 + span * (t / 6);
+    out += '<g class="cor-pylon" transform="translate(' + px.toFixed(1) + ',78)">' +
+      '<path d="M0 0 L0 30 M-9 10 L9 10 M-6 20 L6 20 M0 0 L-9 10 M0 0 L9 10"/></g>';
+  }
+
+  /* the two ends */
+  function node(x, name, side){
+    return '<g class="cor-node" transform="translate(' + x + ',78)">' +
+      '<circle class="cor-ndot" r="11"/><circle class="cor-ping" r="11"/>' +
+      '<text class="cor-nlab" y="-26" text-anchor="' + side + '">' + esc(name) + '</text>' +
+    '</g>';
+  }
+  out += node(x0, 'Birgunj', 'start') + node(x1, 'Simara', 'end');
+
+  /* one marker per industry */
+  out += '<g class="cor-sites">';
+  for(var i = 0; i < total; i++){
+    var r = Math.floor(i / per), c = i % per;
+    var cx = (rows === 1 ? x0 + c * (span / Math.max(1, total - 1)) : x0 + c * gapX);
+    var cy = topY + r * gapY;
+    var on = i < lit;
+    out += '<circle class="cs' + (on ? ' on' : '') + '" cx="' + cx.toFixed(1) +
+           '" cy="' + cy + '" r="5" style="--d:' + (i * 16) + 'ms"/>';
+  }
+  out += '</g>';
+  out += '</svg>';
+  el.innerHTML = out;
+  card.style.display = '';
+
+  if(read){
+    read.innerHTML =
+      '<div class="cor-big">' + lit + '<span class="cor-of">of ' + total + '</span></div>' +
+      '<div class="cor-lbl">industries surveyed \u00b7 ' + share + '%</div>';
+  }
+  card.setAttribute('data-tip',
+    esc(k.label || 'Industries') + '|Surveyed|' + lit + ' of ' + total +
+    '|Of target|' + share + '%');
 }
 
 /* ─── RANKED BARS / METER LIST ───────────────────────────
@@ -3625,6 +3858,8 @@ function initVisuals(){
 function renderAll(){
   renderQuarterBar();
   renderTiles();
+  renderCorridor();
+  renderStory();
   renderKpiChart();
   renderComponentChart();
   renderTrend();
@@ -4938,6 +5173,247 @@ main[data-route="overview"] .route-head{display:none}
   .splash{display:none !important}
 }
 @media print{.splash{display:none !important}}
+
+/* ══ THE STORY ═══════════════════
+   A passage of plain language between the panels, so the page
+   reads as an account of the programme and not only a readout. */
+.beat{font-family:var(--display);font-size:clamp(17px,2.05vw,25px);line-height:1.5;
+  color:var(--ink2);max-width:46ch;margin:0 auto 1.9rem;padding:4px 2px;
+  text-wrap:balance}
+.beat b{font-weight:700;color:var(--ink);font-style:normal}
+.beat-d{color:var(--ink3);font-size:.82em}
+.beat:empty{display:none}
+[data-theme="dark"] .beat b{color:var(--accent2);text-shadow:0 0 26px rgba(52,229,154,.26)}
+
+/* each passage arrives on its own as it is reached */
+.beat.rv{opacity:0;transform:translateY(20px)}
+.beat.rv.rv-in{opacity:1;transform:none;
+  transition:opacity .8s cubic-bezier(.22,1,.36,1),transform .8s cubic-bezier(.22,1,.36,1)}
+@media print{
+  .beat{max-width:none;font-size:14pt}
+  [data-theme="dark"] .beat b{color:var(--ink) !important;text-shadow:none !important}
+}
+
+/* ══ THE CORRIDOR ══════════════════ */
+.cor-card{overflow:hidden}
+.cor-head{display:flex;align-items:flex-start;justify-content:space-between;
+  gap:18px;flex-wrap:wrap}
+.cor-read{text-align:right;flex:none}
+.cor-big{font-family:var(--body);font-size:clamp(26px,3.4vw,40px);font-weight:600;
+  color:var(--ink);line-height:1;letter-spacing:-.025em}
+.cor-of{font-size:.42em;font-weight:500;color:var(--ink3);margin-left:7px;
+  letter-spacing:0}
+.cor-lbl{font-family:var(--body);font-size:12px;font-weight:600;color:var(--ink3);
+  text-transform:uppercase;letter-spacing:.09em;margin-top:5px}
+.cor-svg{display:block;width:100%;height:auto;margin-top:6px;overflow:visible}
+
+.cor-rail{stroke:var(--viz-track);stroke-width:2.5}
+.cor-live{stroke:var(--accent);stroke-width:2.5;opacity:.5}
+.cor-flow{stroke:var(--accent2);stroke-width:3.4;stroke-linecap:round;
+  stroke-dasharray:18 150;animation:corFlow 3.4s linear infinite}
+@keyframes corFlow{from{stroke-dashoffset:168}to{stroke-dashoffset:0}}
+.cor-pylon path{stroke:var(--ink4);stroke-width:1.6;fill:none;opacity:.55}
+.cor-ndot{fill:var(--accent)}
+.cor-ping{fill:none;stroke:var(--accent);stroke-width:2;opacity:0;
+  animation:corPing 2.8s ease-out infinite}
+@keyframes corPing{0%{r:11;opacity:.7}70%,100%{r:30;opacity:0}}
+.cor-nlab{font-family:var(--body);font-size:14px;font-weight:600;
+  fill:var(--ink2);letter-spacing:.04em}
+
+/* a site that has not been reached yet, and one that has */
+.cs{fill:none;stroke:var(--viz-track);stroke-width:1.8}
+.cs.on{fill:var(--accent);stroke:var(--accent2);
+  animation:corLight .7s ease-out both;animation-delay:var(--d,0ms)}
+@keyframes corLight{
+  0%{fill:transparent;stroke:var(--viz-track);transform:scale(.4)}
+  55%{transform:scale(1.5)}
+  100%{fill:var(--accent);stroke:var(--accent2);transform:scale(1)}
+}
+.cs{transform-box:fill-box;transform-origin:center}
+
+[data-theme="dark"] .cor-big{color:var(--accent2);text-shadow:0 0 24px rgba(52,229,154,.35)}
+[data-theme="dark"] .cor-rail{stroke:rgba(255,255,255,.1)}
+[data-theme="dark"] .cs{stroke:rgba(255,255,255,.17)}
+[data-theme="dark"] .cs.on{filter:drop-shadow(0 0 5px var(--accent))}
+[data-theme="dark"] .cor-flow{filter:drop-shadow(0 0 7px var(--accent2))}
+[data-theme="dark"] .cor-ndot{filter:drop-shadow(0 0 9px var(--accent))}
+
+@media(max-width:560px){
+  .cor-read{text-align:left}
+  .cor-nlab{font-size:18px}
+}
+@media(prefers-reduced-motion:reduce){
+  .cor-flow,.cor-ping{animation:none}
+  .cor-flow{opacity:0}
+  .cs.on{animation:none;fill:var(--accent);stroke:var(--accent2)}
+}
+@media print{
+  .cor-flow,.cor-ping{animation:none;opacity:0}
+  .cs.on{animation:none;fill:var(--accent);stroke:var(--accent)}
+  [data-theme="dark"] .cor-big{color:var(--ink) !important;text-shadow:none !important}
+  [data-theme="dark"] .cs.on,[data-theme="dark"] .cor-ndot{filter:none !important}
+}
+
+/* ══ THE COMMAND PANEL ══════════════
+   One figure the size of a headline, three dials beside it. */
+.cmd{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;
+  margin-bottom:1.5rem}
+.cmd-hero,.cmd-gz{background:var(--card);border:1px solid var(--border2);
+  border-radius:var(--rl);box-shadow:var(--sh)}
+.cmd-hero{display:flex;align-items:center;gap:clamp(14px,2.4vw,34px);
+  padding:clamp(16px,2.4vw,26px) clamp(18px,2.6vw,30px)}
+.cmd-dial{position:relative;flex:none;width:clamp(150px,17vw,230px);aspect-ratio:1}
+.ring{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+.ring-bk{stroke:var(--viz-track)}
+.cmd-in,.gz-in{position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;text-align:center;pointer-events:none}
+.cmd-v{font-family:var(--body);font-weight:600;color:var(--ink);line-height:.94;
+  font-size:clamp(46px,7.2vw,86px);letter-spacing:-.035em}
+.cmd-u{font-size:.42em;font-weight:500;color:var(--ink3);margin-left:2px;
+  letter-spacing:0}
+.cmd-k{font-family:var(--body);font-size:clamp(11px,1.1vw,13px);font-weight:600;
+  text-transform:uppercase;letter-spacing:.14em;color:var(--ink3);margin-top:7px}
+.cmd-meta{min-width:0;flex:1}
+.cmd-ttl{font-family:var(--display);font-size:clamp(17px,1.9vw,23px);font-weight:700;
+  color:var(--ink);line-height:1.2}
+.cmd-when{font-family:var(--body);font-size:13.5px;color:var(--ink3);margin:3px 0 11px}
+.cmd-risk{display:inline-flex;align-items:center;gap:6px;margin-top:11px;
+  font-family:var(--body);font-size:13.5px;font-weight:500;
+  border:1px solid var(--border2);border-radius:99px;padding:5px 13px;color:var(--ink2)}
+.cmd-risk.hot{color:var(--red2);border-color:var(--red2);background:var(--red-lt)}
+.cmd-risk.ok{color:var(--accent2);border-color:var(--accent);background:var(--accent-lt)}
+.cmd-risk i{font-size:15px}
+
+.cmd-gz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;
+  padding:clamp(14px,2vw,20px) 10px;align-content:center}
+.gz{text-align:center;min-width:0}
+.gz-dial{position:relative;width:min(108px,86%);aspect-ratio:1;margin:0 auto}
+.gz-v{font-family:var(--body);font-size:25px;font-weight:600;color:var(--ink);
+  line-height:1;letter-spacing:-.02em}
+.gz-u{font-size:.55em;font-weight:500;color:var(--ink3)}
+.gz-s{font-family:var(--body);font-size:11.5px;color:var(--ink3);margin-top:2px}
+.gz-k{font-family:var(--body);font-size:12px;font-weight:500;color:var(--ink3);
+  margin-top:9px;line-height:1.3;padding:0 4px}
+
+@media(max-width:900px){
+  .cmd{grid-template-columns:1fr}
+  .cmd-hero{flex-direction:row}
+}
+@media(max-width:520px){
+  .cmd-hero{flex-direction:column;text-align:center}
+  .cmd-meta{text-align:center}
+  .cmd-risk{margin-left:auto;margin-right:auto}
+  .tile-sub{justify-content:center}
+  .cmd-gz{gap:2px;padding:14px 4px}
+  .gz-k{font-size:11px}
+}
+
+/* in the dark it is an instrument */
+[data-theme="dark"] .cmd-hero,[data-theme="dark"] .cmd-gz{
+  background:linear-gradient(168deg,rgba(255,255,255,.045),rgba(255,255,255,.012) 46%),
+             var(--card);
+  box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 14px 38px rgba(0,0,0,.52)}
+[data-theme="dark"] .cmd-v,[data-theme="dark"] .gz-v{
+  color:var(--accent2);text-shadow:0 0 30px rgba(52,229,154,.4)}
+[data-theme="dark"] .ring-bk{stroke:rgba(255,255,255,.07)}
+[data-theme="dark"] .ring-fg{filter:drop-shadow(0 0 7px currentColor)}
+@media print{
+  [data-theme="dark"] .cmd-hero,[data-theme="dark"] .cmd-gz{
+    background:#fff !important;box-shadow:none !important}
+  [data-theme="dark"] .cmd-v,[data-theme="dark"] .gz-v{
+    color:var(--ink) !important;text-shadow:none !important}
+  [data-theme="dark"] .ring-fg{filter:none !important}
+}
+
+/* ══ MISSION CONTROL ════════════════
+   In dark the dashboard stops being paper and becomes a panel:
+   the ground recedes, the figures emit light, and the accent is
+   the one thing in the room that is switched on.             */
+[data-theme="dark"] body{
+  background:
+    radial-gradient(1100px 620px at 76% -8%, rgba(52,229,154,.075), transparent 62%),
+    radial-gradient(900px 560px at 8% 4%, rgba(42,111,161,.085), transparent 60%),
+    var(--bg);
+  background-attachment:fixed}
+/* a faint instrument grid, well under the content */
+[data-theme="dark"] body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(rgba(126,230,180,.040) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(126,230,180,.040) 1px,transparent 1px);
+  background-size:62px 62px}
+[data-theme="dark"] .wrap,[data-theme="dark"] .topbar,
+[data-theme="dark"] main.page{position:relative;z-index:1}
+
+/* panels read as lit glass rather than filled boxes */
+[data-theme="dark"] .tile,[data-theme="dark"] .chart-card,
+[data-theme="dark"] .sec,[data-theme="dark"] .nc{
+  background:linear-gradient(168deg,rgba(255,255,255,.045),rgba(255,255,255,.012) 46%),
+             var(--card);
+  border-color:var(--border2);
+  box-shadow:0 1px 0 rgba(255,255,255,.05) inset,
+             0 14px 38px rgba(0,0,0,.52)}
+[data-theme="dark"] .nc:hover,[data-theme="dark"] .chart-card:hover{
+  border-color:rgba(52,229,154,.42);
+  box-shadow:0 1px 0 rgba(255,255,255,.07) inset,
+             0 18px 46px rgba(0,0,0,.6), 0 0 34px rgba(52,229,154,.13)}
+
+/* the figures are the lit part */
+[data-theme="dark"] .tile-val,[data-theme="dark"] .nc-v{
+  color:var(--accent2);text-shadow:var(--glow-soft)}
+[data-theme="dark"] .mfig{color:var(--ink);text-shadow:0 0 12px rgba(234,242,240,.22)}
+[data-theme="dark"] .tile-lbl,[data-theme="dark"] .nc-k{
+  text-transform:uppercase;letter-spacing:.09em;font-size:11.5px;font-weight:600;
+  color:var(--ink3)}
+
+/* bars emit rather than sit */
+[data-theme="dark"] .mfill,[data-theme="dark"] .kpi-bar-fill,
+[data-theme="dark"] .act-bar-fill,[data-theme="dark"] .mini-fill{
+  box-shadow:0 0 13px currentColor, 0 0 4px rgba(255,255,255,.3) inset;
+  filter:saturate(1.2)}
+[data-theme="dark"] .colbar{filter:drop-shadow(0 0 9px rgba(52,229,154,.42))}
+[data-theme="dark"] .mtrack,[data-theme="dark"] .kpi-bar-wrap,
+[data-theme="dark"] .act-bar-wrap,[data-theme="dark"] .mini-track{
+  background:rgba(255,255,255,.055);box-shadow:0 1px 2px rgba(0,0,0,.5) inset}
+
+/* the chrome follows */
+[data-theme="dark"] .topbar{
+  background:rgba(6,9,11,.82);backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--border2)}
+[data-theme="dark"] .snav-ink{box-shadow:0 0 12px var(--accent)}
+[data-theme="dark"] .snav-a.on{text-shadow:var(--glow-soft)}
+[data-theme="dark"] .qtab.on{box-shadow:0 0 20px rgba(52,229,154,.4)}
+[data-theme="dark"] .pg-head h1,[data-theme="dark"] .route-head h1{
+  text-shadow:0 0 28px rgba(52,229,154,.2)}
+[data-theme="dark"] .lrn-qtag{box-shadow:0 0 10px rgba(52,229,154,.2)}
+[data-theme="dark"] .tip{
+  background:rgba(10,16,19,.96);border:1px solid var(--border2);
+  box-shadow:0 0 30px rgba(0,0,0,.7),0 0 0 1px rgba(52,229,154,.1)}
+
+/* Paper is paper: a print is always the light dashboard. */
+@media print{
+  html[data-theme="dark"]{
+    --bg:#fff;--surface:#fff;--card:#fff;
+    --ink:#18160f;--ink2:#3a3628;--ink3:#5f5a50;--ink4:#8a857c;
+    --border:rgba(0,0,0,0.14);--border2:rgba(0,0,0,0.22);
+    --accent:#1f5d3c;--accent2:#2f7d4e;--accent-lt:#e9f2ec;
+    --amber:#7a3c00;--amber2:#a85200;--red:#8a1a1a;--red2:#b42020;
+    --blue:#235f8c;--viz-accent:#2a7a4c;--viz-amber:#a85200;
+    --viz-red:#b42020;--viz-blue:#235f8c;--viz-grid:rgba(0,0,0,.09);
+    --viz-track:#e8e3da;--viz-dim:#d8d3ca}
+  [data-theme="dark"] body,[data-theme="dark"] body::before{
+    background:#fff !important}
+  [data-theme="dark"] .tile,[data-theme="dark"] .chart-card,
+  [data-theme="dark"] .sec,[data-theme="dark"] .nc{
+    background:#fff !important;box-shadow:none !important}
+  [data-theme="dark"] .tile-val,[data-theme="dark"] .nc-v,
+  [data-theme="dark"] .mfig,[data-theme="dark"] .snav-a.on,
+  [data-theme="dark"] .pg-head h1,[data-theme="dark"] .route-head h1{
+    color:var(--ink) !important;text-shadow:none !important}
+  [data-theme="dark"] .mfill,[data-theme="dark"] .kpi-bar-fill,
+  [data-theme="dark"] .act-bar-fill,[data-theme="dark"] .mini-fill,
+  [data-theme="dark"] .colbar{box-shadow:none !important;filter:none !important}
+}
 
 /* ══ MOTION ═══════════════════════
    The .rv class is added by script, never by the page, so a reader
