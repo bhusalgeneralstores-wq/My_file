@@ -35,7 +35,7 @@
 }
 [data-theme="grey"]{ --viz-dim:#b9b4ab; --viz-grid:rgba(0,0,0,0.12); --viz-track:#c8c3ba }
 [data-theme="dark"]{
-  --viz-accent:#7ce4a6; --viz-amber:#e8a020; --viz-red:#e85050; --viz-blue:#79b6e6;
+  --viz-accent:#2bdd80; --viz-amber:#e8a020; --viz-red:#e85050; --viz-blue:#79b6e6;
   --viz-dim:#3a3a33; --viz-grid:rgba(255,255,255,0.10); --viz-track:#2b2b26;
 }
 
@@ -4806,9 +4806,9 @@ html[data-mode] .view-welcome{background-size:100% 100%,auto 164px}
   pointer-events:none;
   background-image:linear-gradient(90deg,
     rgba(255,255,255,0) 0%,
-    rgba(255,255,255,.07) 20%,
-    rgba(255,255,255,.34) 50%,
-    rgba(255,255,255,.07) 80%,
+    rgba(255,255,255,.04) 20%,
+    rgba(255,255,255,.19) 50%,
+    rgba(255,255,255,.04) 80%,
     rgba(255,255,255,0) 100%);
   background-size:26px 100%;
   background-repeat:repeat-x;
@@ -4822,11 +4822,11 @@ html[data-mode] .view-welcome{background-size:100% 100%,auto 164px}
   pointer-events:none;
   background-image:linear-gradient(90deg,
     rgba(255,255,255,0) 20%,
-    rgba(255,255,255,.08) 32%,
-    rgba(255,255,255,.26) 43%,
-    rgba(255,255,255,.52) 48%,
-    rgba(255,255,255,.92) 51%,
-    rgba(255,255,255,.30) 54%,
+    rgba(255,255,255,.05) 32%,
+    rgba(255,255,255,.15) 43%,
+    rgba(255,255,255,.31) 48%,
+    rgba(255,255,255,.58) 51%,
+    rgba(255,255,255,.17) 54%,
     rgba(255,255,255,0) 59%);
   animation:curcharge var(--cs,1.9s) cubic-bezier(.42,0,.58,1) infinite;
   animation-delay:var(--fd,0s)}
@@ -5468,8 +5468,8 @@ main[data-route="overview"] .route-head{display:none}
 /* bars emit rather than sit */
 [data-theme="dark"] .mfill,[data-theme="dark"] .kpi-bar-fill,
 [data-theme="dark"] .act-bar-fill,[data-theme="dark"] .mini-fill{
-  box-shadow:0 0 13px currentColor, 0 0 4px rgba(255,255,255,.3) inset;
-  filter:saturate(1.2)}
+  box-shadow:0 0 11px currentColor;
+  filter:saturate(1.15)}
 [data-theme="dark"] .colbar{filter:drop-shadow(0 0 9px rgba(52,229,154,.42))}
 [data-theme="dark"] .mtrack,[data-theme="dark"] .kpi-bar-wrap,
 [data-theme="dark"] .act-bar-wrap,[data-theme="dark"] .mini-track{
