@@ -2305,6 +2305,50 @@ function moBoot(){
 }
 setTimeout(moGo, 7000);   /* the opening gives up at 6s; never strand the page */
 
+/* ═══ BACK TO TOP ════════════════════
+   The ring is the page's own progress, read straight off the
+   scroll position, so it is right whatever the route or the
+   length of the page.                                      */
+(function(){
+  var C = 128.8, btn = null, fg = null, tick = false;
+
+  function paint(){
+    tick = false;
+    if(!btn) btn = document.getElementById('totop');
+    if(!btn) return;
+    if(!fg) fg = btn.querySelector('.tt-fg');
+    var h = document.documentElement;
+    var y = window.pageYOffset || h.scrollTop || 0;
+    var max = (h.scrollHeight - h.clientHeight) || 1;
+    var p = Math.max(0, Math.min(1, y / max));
+    if(fg) fg.style.strokeDashoffset = (C * (1 - p)).toFixed(1);
+    btn.classList.toggle('on', y > 300);
+  }
+  function onScroll(){
+    if(tick) return;
+    tick = true;
+    requestAnimationFrame(paint);
+  }
+
+  function go(){
+    var quiet = window.matchMedia &&
+                matchMedia('(prefers-reduced-motion: reduce)').matches;
+    try{ window.scrollTo({top:0, behavior: quiet ? 'auto' : 'smooth'}); }
+    catch(e){ window.scrollTo(0,0); }
+  }
+
+  function arm(){
+    btn = document.getElementById('totop');
+    if(btn) btn.addEventListener('click', go);
+    addEventListener('scroll', onScroll, {passive:true});
+    addEventListener('resize', onScroll);
+    paint();
+  }
+  if(document.readyState === 'loading')
+    document.addEventListener('DOMContentLoaded', arm);
+  else arm();
+})();
+
 /* ═══ ROUTER ══════════════════════════════════
    Everything is rendered once; the route decides what is on
    screen. Real links and real history, so a page can be sent
@@ -2444,7 +2488,7 @@ function ring(p, size, w, cls){
       'fill="none" stroke-width="'+w+'"/>'+
     '<circle class="ring-fg" cx="'+mid+'" cy="'+mid+'" r="'+r.toFixed(1)+'" '+
       'fill="none" stroke-width="'+w+'" stroke-linecap="round" '+
-      'stroke="'+progColor(p)+'" '+
+      'stroke="'+progColor(p)+'" style="color:'+progColor(p)+'" '+
       'stroke-dasharray="'+c.toFixed(1)+'" stroke-dashoffset="'+off.toFixed(1)+'" '+
       'data-c="'+c.toFixed(1)+'" data-off="'+off.toFixed(1)+'"/>'+
   '</svg>';
@@ -2521,12 +2565,19 @@ function renderTiles(){
       '<div class="cmd-gz">' +
         gauge(acts.length ? Math.round(done/acts.length*100) : 0,
               done, 'of ' + acts.length, 'Activities completed',
-              'Activities completed|' + done + ' of ' + acts.length) +
+              '<b>Activities completed</b>' +
+              tipRow('Completed', done + ' of ' + acts.length) +
+              tipRow('Still open', (acts.length - done) + '')) +
         gauge(outs.length ? Math.round(onTrack/outs.length*100) : 0,
               onTrack, 'of ' + outs.length, 'Outcomes on track',
-              'Outcomes on track|' + onTrack + ' of ' + outs.length) +
+              '<b>Outcomes on track</b>' +
+              tipRow('On track', onTrack + ' of ' + outs.length) +
+              tipRow('Not yet', (outs.length - onTrack) + '')) +
         gauge(kMean, kMean + '<span class="gz-u">%</span>', 'mean',
-              'KPI achievement', 'KPI achievement|mean of ' + kpis.length + ' indicators') +
+              'KPI achievement',
+              '<b>KPI achievement</b>' +
+              tipRow('Mean of target', kMean + '%') +
+              tipRow('Indicators', kpis.length + '')) +
       '</div>' +
     '</div>';
 }
@@ -2675,9 +2726,7 @@ function renderCorridor(){
       '<div class="cor-big">' + lit + '<span class="cor-of">of ' + total + '</span></div>' +
       '<div class="cor-lbl">industries surveyed \u00b7 ' + share + '%</div>';
   }
-  card.setAttribute('data-tip',
-    esc(k.label || 'Industries') + '|Surveyed|' + lit + ' of ' + total +
-    '|Of target|' + share + '%');
+  card.removeAttribute('data-tip');
 }
 
 /* ─── RANKED BARS / METER LIST ───────────────────────────
@@ -5313,10 +5362,14 @@ main[data-route="overview"] .route-head{display:none}
   background:linear-gradient(168deg,rgba(255,255,255,.045),rgba(255,255,255,.012) 46%),
              var(--card);
   box-shadow:0 1px 0 rgba(255,255,255,.05) inset,0 14px 38px rgba(0,0,0,.52)}
+/* The figure keeps the accent; the arc beside it carries the status.
+   The glow is kept tight so it lights the figure instead of hazing
+   across the dial, which is what made the ring look scattered. */
 [data-theme="dark"] .cmd-v,[data-theme="dark"] .gz-v{
-  color:var(--accent2);text-shadow:0 0 30px rgba(52,229,154,.4)}
+  color:var(--accent2);text-shadow:0 0 15px rgba(52,229,154,.24)}
 [data-theme="dark"] .ring-bk{stroke:rgba(255,255,255,.07)}
-[data-theme="dark"] .ring-fg{filter:drop-shadow(0 0 7px currentColor)}
+/* tight enough to read as the arc being lit, not as a haze over it */
+[data-theme="dark"] .ring-fg{filter:drop-shadow(0 0 4px currentColor)}
 @media print{
   [data-theme="dark"] .cmd-hero,[data-theme="dark"] .cmd-gz{
     background:#fff !important;box-shadow:none !important}
@@ -5324,6 +5377,48 @@ main[data-route="overview"] .route-head{display:none}
     color:var(--ink) !important;text-shadow:none !important}
   [data-theme="dark"] .ring-fg{filter:none !important}
 }
+
+/* ══ BACK TO TOP ════════════════ */
+#totop{position:fixed;right:22px;bottom:22px;z-index:500;
+  width:52px;height:52px;padding:0;border-radius:50%;cursor:pointer;
+  background:var(--card);border:1px solid var(--border2);
+  box-shadow:var(--sh2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  opacity:0;visibility:hidden;transform:translateY(14px) scale(.9);
+  transition:opacity .3s ease,transform .36s cubic-bezier(.22,1,.36,1),
+             visibility .3s,border-color .2s,box-shadow .2s}
+#totop.on{opacity:1;visibility:visible;transform:none}
+#totop svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+.tt-bk{stroke:var(--viz-track)}
+.tt-fg{stroke:var(--accent);transition:stroke-dashoffset .12s linear}
+.tt-ar{stroke:var(--ink2);transform-box:view-box;transform-origin:50% 50%;
+  transform:rotate(90deg);transition:stroke .2s,transform .3s cubic-bezier(.22,1,.36,1)}
+#totop:hover{border-color:var(--accent)}
+#totop:hover .tt-ar{stroke:var(--accent);transform:rotate(90deg) translateY(2px)}
+#totop:active{transform:scale(.94)}
+#totop:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+[data-theme="dark"] #totop{
+  background:rgba(16,22,25,.86);
+  box-shadow:0 10px 30px rgba(0,0,0,.6),0 0 0 1px rgba(52,229,154,.12)}
+[data-theme="dark"] .tt-bk{stroke:rgba(255,255,255,.1)}
+[data-theme="dark"] .tt-fg{filter:drop-shadow(0 0 5px var(--accent))}
+[data-theme="dark"] #totop:hover{
+  box-shadow:0 10px 34px rgba(0,0,0,.66),0 0 26px rgba(52,229,154,.22)}
+
+/* clear of the phone tab bar, and of anything the home indicator needs */
+@media(max-width:760px){
+  #totop{right:16px;width:46px;height:46px;
+    bottom:calc(74px + env(safe-area-inset-bottom, 0px))}
+  #save-toast{bottom:calc(74px + env(safe-area-inset-bottom, 0px))}
+}
+@media(min-width:761px){ #save-toast{bottom:86px} }
+@media(prefers-reduced-motion:reduce){
+  #totop{transition:opacity .2s ease,visibility .2s}
+  #totop.on{transform:none}
+  .tt-fg,.tt-ar{transition:none}
+  #totop:hover .tt-ar{transform:rotate(90deg)}
+}
+@media print{#totop{display:none !important}}
 
 /* ══ MISSION CONTROL ════════════════
    In dark the dashboard stops being paper and becomes a panel:
@@ -5942,6 +6037,20 @@ function installCheck(){
   window.playOpening = function(){ run(true); };
 })();
 </script>
+<!-- ── BACK TO TOP ──
+     The ring reports how far down the page you are, in the same
+     language as the dials on the overview; the button returns you
+     to the top. It only appears once there is something to go
+     back to. -->
+<button id="totop" type="button" aria-label="Back to top" title="Back to top">
+  <svg viewBox="0 0 48 48" aria-hidden="true">
+    <circle class="tt-bk" cx="24" cy="24" r="20.5" fill="none" stroke-width="2.6"/>
+    <circle class="tt-fg" cx="24" cy="24" r="20.5" fill="none" stroke-width="2.6"
+            stroke-linecap="round" stroke-dasharray="128.8" stroke-dashoffset="128.8"/>
+    <path class="tt-ar" d="M24 31.5 L24 17.5 M17.6 23.9 L24 17.5 L30.4 23.9"
+          fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+</button>
 <div id="data-toast"></div>
 <div id="save-toast">✓ Saved</div>
 </body>
