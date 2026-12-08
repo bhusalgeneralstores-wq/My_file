@@ -18,7 +18,7 @@
    cache and lets the new page through.
    ═══════════════════════════════════════════════════════════ */
 
-const VERSION = 'pgif-v8';
+const VERSION = 'pgif-v9';
 const SHELL = VERSION + '-shell';
 const DATA  = VERSION + '-data';
 
